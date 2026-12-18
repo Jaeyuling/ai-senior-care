@@ -243,7 +243,7 @@ async function converse(todo) {
     let text = m.r;
 
     // 약 보장: 아직 확인 전이면 이번 말에 약 질문이 있어야 함. 없으면 코드가 붙임 (최대 2번)
-    if (todo.includes("med") && medTries < 2) {
+    if (m.end !== 1 && todo.includes("med") && medTries < 2) {   // 끝낼 땐 약 질문을 붙이지 않음 → finishTodo 가 고정 문장으로 묻고 답을 들음
       if (!asksMed(text)) { text += ` ${vars.약이름} 드셨어요?`; console.log("[flow] 약: 질문 덧붙임"); }
       medTries++; awaitMed = true;
     }
@@ -251,7 +251,7 @@ async function converse(todo) {
 
     hist.push({ who: "me", text });
     if (m.risk >= 3 && !ctxData.emergencyDone) { ctxData.emergency = true; await say(text); await doEmergency(); return; }
-    if (n === MAX_TURNS || (m.end === 1 && !todo.length)) { await say(text); return; }
+    if (n === MAX_TURNS || m.end === 1) { await say(text); return; }   // 남은 할 일은 finishTodo 가 처리
     line = text;
   }
 }
