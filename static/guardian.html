@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!-- STUB (③가 진짜로 교체). 보호자 모드 (여러 어르신): docs/contracts.md 5장 -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json"><title>마음거울 보호자</title>
+<style>
+body{font-family:sans-serif;max-width:480px;margin:auto;padding:12px;background:#f4f6fa}
+.card,.a{background:#fff;border-radius:12px;padding:12px;margin:8px 0;border-left:8px solid #2fb344;cursor:pointer}
+.l1{border-color:#ffb020}.l2,.l3{border-color:#e5484d}
+#banner{display:none;background:#e5484d;color:#fff;padding:12px;border-radius:12px;cursor:pointer}
+.bars{display:flex;align-items:flex-end;gap:3px;height:80px}.bars i{flex:1;background:#3b6fd8;border-radius:3px 3px 0 0}
+button{padding:8px 12px;margin:2px}#detail{display:none}.badge{background:#e5484d;color:#fff;border-radius:10px;padding:0 7px;font-size:13px}
+</style></head>
+<body>
+<h2>마음거울 보호자 <small id="who"></small></h2>
+<button id="notify">알림 켜기</button>
+<div id="banner"></div>
+<div id="home"><div id="cards"></div><button id="add">+ 어르신 연결</button></div>
+<div id="detail">
+  <button id="back">← 목록</button><h3 id="dName"></h3>
+  <div>최근 14일 기분</div><div class="bars" id="bars"></div>
+  <p><input id="msg" placeholder="안부 메시지" style="width:65%"><button id="send">보내기</button></p>
+  <p><button id="awayBtn"></button> <a id="call" href="tel:">전화하기</a></p>
+  <div id="dAlerts"></div>
+</div>
+<p><button id="switch" style="font-size:12px">역할 바꾸기</button></p>
+<script type="module">
+import { identity, mySeniors, getAlerts, getHistory, getSettingsOf, updateSettings, sendMessage, link, forget } from "./js/store.js";
+if (!identity().guardianId) location.replace("/");
+who.textContent = JSON.parse(localStorage.getItem("maum.guardian")).name;
+let since = 0, alerts = [], current = null;
+const ago = ts => ts ? `${Math.round((Date.now() - ts) / 60000)}분 전` : "기록 없음";
+notify.onclick = () => Notification.requestPermission();
+document.getElementById("switch").onclick = () => { forget(); location.href = "/"; };
+add.onclick = async () => { const c = prompt("어르신 화면의 6자리 번호"); if (!c) return; const r = await link(c.trim()); alert(r.error ? "번호를 찾을 수 없어요" : `${r.name} 연결됨`); renderCards(); };
+back.onclick = () => { current = null; detail.style.display = "none"; home.style.display = "block"; renderCards(); };
+send.onclick = async () => { if (!msg.value) return; await sendMessage(current, msg.value); msg.value = ""; alert("보냈어요. 다음에 거울 앞에 오시면 읽어 드려요."); };
+async function renderCards() {
+  const list = await mySeniors();
+  cards.innerHTML = list.map(s => `<div class="card l${s.level}" data-id="${s.seniorId}"><b>${s.name}</b> ${s.unread ? `<span class="badge">${s.unread}</span>` : ""}${s.away ? " (부재 모드)" : ""}<br>
+    마지막 확인 ${ago(s.lastSeen)} · 오늘 기분 ${s.todayMood ?? "-"} · 약 ${s.medToday ?? "-"}</div>`).join("") || "<p>연결된 어르신이 없어요. 어르신 화면의 6자리 번호로 연결하세요. (시연: 111111, 222222)</p>";
+  cards.querySelectorAll(".card").forEach(c => c.onclick = () => open(c.dataset.id));
+}
+async function open(id) {
+  current = id; home.style.display = "none"; detail.style.display = "block";
+  const [set, recs] = await Promise.all([getSettingsOf(id), getHistory(id, 14)]);
+  dName.textContent = set.name;
+  bars.innerHTML = recs.map(r => `<i style="height:${(r.mood ?? 0) * 10 + 5}%" title="${r.date} ${r.mood}"></i>`).join("") || "기록 없음";
+  awayBtn.textContent = set.away ? "부재 모드 끄기" : "부재 모드 켜기";
+  awayBtn.onclick = async () => { await updateSettings(id, { away: !set.away }); open(id); };
+  dAlerts.innerHTML = alerts.filter(a => a.seniorId === id).slice().reverse().map(a => `<div class="a l${a.level}"><b>${a.title}</b><br>${a.body}</div>`).join("");
+}
+async function poll() {
+  const fresh = await getAlerts(since);
+  for (const a of fresh) {
+    since = Math.max(since, a.ts); alerts.push(a);
+    if (a.level >= 1 || a.type === "back") {
+      banner.style.display = "block"; banner.textContent = `[${a.seniorName}] ${a.title}`; banner.onclick = () => open(a.seniorId);
+      if (Notification.permission === "granted") new Notification(a.title, { body: a.body });
+      navigator.vibrate?.(300);
+    }
+  }
+  if (fresh.length) current ? open(current) : renderCards();
+}
+renderCards(); poll(); setInterval(poll, 5000);
+</script>
+</body></html>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<!-- STUB (①이 진짜로 교체). 어르신 거울 화면. 요소 id는 docs/contracts.md 8장 -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>마음거울</title>
+<style>body{background:#000;color:#fff;font-family:sans-serif;text-align:center}#subtitle{font-size:48px;min-height:120px}#video{width:320px;transform:scaleX(-1)}</style></head>
+<body>
+<div id="clock"></div><div id="weatherIcon" data-icon="sun"></div>
+<video id="video" autoplay muted playsinline></video><div id="faceScore"></div>
+<div id="message"></div><div id="subtitle"></div><div id="phrase"></div><div id="choices"></div>
+<button id="btnMed">복용 완료</button><button id="btnOk">괜찮아요</button><button id="btnHelp">도움 필요</button>
+<div id="tokens">LLM 0회</div><div id="emergency" hidden></div>
+<button id="startBtn">마음거울 켜기</button>
+<p><input id="devInput" placeholder="개발용: 여기에 대답 입력 후 Enter (스페이스바=얼굴 도착)" size="50"></p>
+<script type="module">
+import { start } from "./js/flow.js";
+import { identity } from "./js/store.js";
+if (!identity().seniorId) location.href = "/";
+document.getElementById("startBtn").onclick = e => { e.target.hidden = true; start(); };
+</script>
+</body></html>

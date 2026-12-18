@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- STUB (③가 다듬기). 시작 화면: 역할 고르기. 계약: docs/contracts.md 5장 -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json"><title>마음거울</title>
+<style>
+body{font-family:sans-serif;max-width:460px;margin:auto;padding:24px;background:#14213d;color:#fff;text-align:center}
+h1{font-size:40px;margin:32px 0 8px}p{font-size:20px}
+button{display:block;width:100%;font-size:24px;padding:20px;margin:14px 0;border:0;border-radius:16px;cursor:pointer}
+.sen{background:#ffd166}.gua{background:#8ecae6}
+input{font-size:24px;padding:14px;width:100%;box-sizing:border-box;border-radius:12px;border:0}
+#code{font-size:56px;letter-spacing:8px;font-weight:bold;color:#ffd166}
+.small{font-size:14px;background:none;color:#aab;text-decoration:underline;padding:6px}
+section{display:none}
+</style></head>
+<body>
+<h1>마음거울</h1>
+<section id="pick"><p>누가 쓰시나요?</p>
+  <button class="sen" id="toSenior">어르신<br><small>마음거울로 쓰기</small></button>
+  <button class="gua" id="toGuardian">보호자<br><small>가족 · 생활지원사</small></button>
+  <button class="small" id="demoG">시연용 보호자(민지)로 시작</button>
+</section>
+<section id="senior"><p>어떻게 불러 드릴까요?</p><input id="sName" placeholder="예: 순자 님"><button class="sen" id="sGo">다음</button></section>
+<section id="senior2"><p>보호자에게 이 번호를 알려 주세요</p><div id="code"></div><button class="sen" id="sStart">마음거울 시작</button></section>
+<section id="guardian"><p>보호자 이름</p><input id="gName" placeholder="예: 민지"><button class="gua" id="gGo">시작</button></section>
+<script type="module">
+import { identity, registerSenior, registerGuardian } from "./js/store.js";
+const show = id => document.querySelectorAll("section").forEach(s => s.style.display = s.id === id ? "block" : "none");
+const me = identity();
+if (me.role === "senior" && me.seniorId) location.replace("/mirror.html");
+else if (me.role === "guardian" && me.guardianId) location.replace("/guardian.html");
+else show("pick");
+toSenior.onclick = () => show("senior");
+toGuardian.onclick = () => show("guardian");
+sGo.onclick = async () => { const r = await registerSenior(sName.value.trim() || "어르신"); if (r.error) return alert("서버 연결 실패"); code.textContent = r.code; show("senior2"); };
+sStart.onclick = () => location.href = "/mirror.html";
+gGo.onclick = async () => { const r = await registerGuardian(gName.value.trim() || "보호자"); if (r.error) return alert("서버 연결 실패"); location.href = "/guardian.html"; };
+demoG.onclick = () => { localStorage.setItem("maum.guardian", JSON.stringify({ guardianId: "g1", name: "민지" })); localStorage.setItem("maum.lastRole", JSON.stringify("guardian")); location.href = "/guardian.html"; };
+</script>
+</body></html>
