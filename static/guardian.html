@@ -1,66 +1,244 @@
 <!DOCTYPE html>
-<!-- STUB (③가 진짜로 교체). 보호자 모드 (여러 어르신): docs/contracts.md 5장 -->
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 보호자 모드 (여러 어르신): docs/contracts.md 5·6장. 서버 호출은 store.js 함수만 사용 -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14213d">
 <link rel="manifest" href="manifest.json"><title>마음거울 보호자</title>
 <style>
-body{font-family:sans-serif;max-width:480px;margin:auto;padding:12px;background:#f4f6fa}
-.card,.a{background:#fff;border-radius:12px;padding:12px;margin:8px 0;border-left:8px solid #2fb344;cursor:pointer}
-.l1{border-color:#ffb020}.l2,.l3{border-color:#e5484d}
-#banner{display:none;background:#e5484d;color:#fff;padding:12px;border-radius:12px;cursor:pointer}
-.bars{display:flex;align-items:flex-end;gap:3px;height:80px}.bars i{flex:1;background:#3b6fd8;border-radius:3px 3px 0 0}
-button{padding:8px 12px;margin:2px}#detail{display:none}.badge{background:#e5484d;color:#fff;border-radius:10px;padding:0 7px;font-size:13px}
+*{box-sizing:border-box}
+html,body{margin:0;background:#f1f4f9;font-family:sans-serif;color:#1b2333}
+body{max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:24px}
+header{position:sticky;top:0;z-index:5;background:#14213d;color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between}
+header h2{margin:0;font-size:22px}
+header small{font-size:15px;color:#ffd166;margin-left:6px}
+main{padding:14px 14px 0}
+button,.btn{font-family:inherit;font-size:18px;font-weight:bold;border:0;border-radius:14px;padding:14px 16px;cursor:pointer;display:inline-block;text-align:center;text-decoration:none;color:#fff;background:#1d6fe0}
+button.ghost{background:#e4e9f2;color:#1b2333}
+button.warn{background:#e5484d}
+button.yel{background:#ffd166;color:#14213d}
+.wide{display:block;width:100%}
+.topbtn{font-size:15px;padding:10px 12px;background:#2a3a5c}
+#banner{display:none;background:#e5484d;color:#fff;padding:16px;border-radius:16px;margin:12px 0;font-size:18px;font-weight:bold;cursor:pointer}
+#notify{display:none;margin-bottom:10px}
+.card{background:#fff;border-radius:18px;padding:16px;margin:12px 0;border-left:12px solid #2fb344;box-shadow:0 2px 6px rgba(0,0,0,.06);cursor:pointer}
+.card.l1{border-color:#ffb020}.card.l2,.card.l3{border-color:#e5484d}
+.card .nm{font-size:24px;font-weight:bold;display:flex;align-items:center;gap:8px}
+.card .ago{font-size:17px;color:#55607a;margin-top:6px}
+.card .row{font-size:19px;margin-top:8px}
+.badge{background:#e5484d;color:#fff;border-radius:12px;padding:2px 10px;font-size:16px}
+.tag{font-size:15px;background:#e4e9f2;border-radius:8px;padding:2px 8px;color:#333}
+.empty{background:#fff;border-radius:18px;padding:20px;font-size:19px;line-height:1.5;margin-top:12px}
+#home .add{margin:18px 0}
+#detail{display:none}
+.sec{background:#fff;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.sec h3{margin:0 0 10px;font-size:21px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px;border-bottom:2px solid #d5dce8;padding-bottom:2px}
+.bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.bcol i{display:block;width:100%;background:#3b6fd8;border-radius:6px 6px 0 0;min-height:2px}
+.bcol span{font-size:12px;color:#55607a;margin-top:4px}
+.nodata{color:#55607a;font-size:17px}
+.a{background:#f7f9fc;border-radius:14px;padding:12px;margin:8px 0;border-left:8px solid #2fb344}
+.a.l1{border-color:#ffb020}.a.l2,.a.l3{border-color:#e5484d}
+.a b{font-size:18px}
+.a .body{font-size:17px;margin:6px 0 10px;line-height:1.45}
+.a .acts{display:flex;gap:8px;flex-wrap:wrap}
+.a time{font-size:14px;color:#55607a}
+label{display:block;font-size:17px;margin:10px 0 6px;font-weight:bold}
+input[type=text],input[type=time],input[type=search],textarea{font-size:20px;padding:12px;width:100%;border:2px solid #d5dce8;border-radius:12px;font-family:inherit}
+.medrow{display:flex;gap:8px;margin:8px 0}
+.medrow input[type=text]{flex:2}.medrow input[type=time]{flex:1;min-width:0}
+.msgrow{display:flex;gap:8px;align-items:stretch}
+.msgrow input{flex:1}
+.toggle{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.foot{text-align:center;margin-top:18px}
 </style></head>
 <body>
-<h2>마음거울 보호자 <small id="who"></small></h2>
-<button id="notify">알림 켜기</button>
+<header>
+  <h2>마음거울 보호자 <small id="who"></small></h2>
+  <button class="topbtn" id="switch">역할 바꾸기</button>
+</header>
+<main>
+<button id="notify" class="ghost wide">알림 켜기</button>
 <div id="banner"></div>
-<div id="home"><div id="cards"></div><button id="add">+ 어르신 연결</button></div>
-<div id="detail">
-  <button id="back">← 목록</button><h3 id="dName"></h3>
-  <div>최근 14일 기분</div><div class="bars" id="bars"></div>
-  <p><input id="msg" placeholder="안부 메시지" style="width:65%"><button id="send">보내기</button></p>
-  <p><button id="awayBtn"></button> <a id="call" href="tel:">전화하기</a></p>
-  <div id="dAlerts"></div>
+
+<div id="home">
+  <div id="cards"></div>
+  <button id="add" class="wide add">+ 어르신 연결</button>
 </div>
-<p><button id="switch" style="font-size:12px">역할 바꾸기</button></p>
+
+<div id="detail">
+  <button id="back" class="ghost">← 목록</button>
+  <h2 id="dName" style="font-size:26px;margin:14px 0 6px"></h2>
+
+  <div class="sec">
+    <h3>최근 14일 기분</h3>
+    <div class="bars" id="bars"></div>
+    <div class="nodata" id="barsNone" style="display:none">기록 없음</div>
+  </div>
+
+  <div class="sec">
+    <h3>안부 메시지</h3>
+    <div class="msgrow">
+      <input type="text" id="msg" placeholder="예: 오늘 날씨 추워요, 따뜻하게 입으세요">
+      <button id="send">보내기</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h3>알림</h3>
+    <div id="dAlerts"></div>
+  </div>
+
+  <div class="sec">
+    <h3>설정</h3>
+    <label for="setName">호칭</label>
+    <input type="text" id="setName" placeholder="예: 순자 님">
+    <label>약 이름 · 시간</label>
+    <div id="medList"></div>
+    <button id="addMed" class="ghost wide" style="margin-top:8px">+ 약 추가</button>
+    <div class="toggle" style="margin-top:16px">
+      <span style="font-size:19px;font-weight:bold">부재 모드</span>
+      <button id="awayBtn" class="ghost"></button>
+    </div>
+    <button id="saveSet" class="wide" style="margin-top:16px">설정 저장</button>
+  </div>
+
+  <div class="sec">
+    <a id="call" class="btn wide" href="tel:">전화하기</a>
+  </div>
+</div>
+</main>
 <script type="module">
 import { identity, mySeniors, getAlerts, getHistory, getSettingsOf, updateSettings, sendMessage, link, forget } from "./js/store.js";
 if (!identity().guardianId) location.replace("/");
 who.textContent = JSON.parse(localStorage.getItem("maum.guardian")).name;
-let since = 0, alerts = [], current = null;
-const ago = ts => ts ? `${Math.round((Date.now() - ts) / 60000)}분 전` : "기록 없음";
+
+let since = 0, alerts = [], current = null, meds = [];
+const seenIds = new Set();
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ago = ts => {
+  if (!ts) return "기록 없음";
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return "방금 전";
+  if (m < 60) return `${m}분 전`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}시간 전`;
+  return `${Math.round(h / 24)}일 전`;
+};
+const dayLabel = d => d ? `${Number(String(d).slice(6, 8))}일` : "";
+const medText = v => v === "Y" ? "복용 완료" : v === "N" ? "안 드심" : "아직";
+
 notify.onclick = () => Notification.requestPermission();
+if ("Notification" in window && Notification.permission === "default") notify.style.display = "block";
 document.getElementById("switch").onclick = () => { forget(); location.href = "/"; };
-add.onclick = async () => { const c = prompt("어르신 화면의 6자리 번호"); if (!c) return; const r = await link(c.trim()); alert(r.error ? "번호를 찾을 수 없어요" : `${r.name} 연결됨`); renderCards(); };
+add.onclick = async () => {
+  const c = prompt("어르신 화면의 6자리 번호"); if (!c) return;
+  const r = await link(c.trim());
+  alert(r.error ? "번호를 찾을 수 없어요" : `${r.name} 연결됨`);
+  renderCards();
+};
 back.onclick = () => { current = null; detail.style.display = "none"; home.style.display = "block"; renderCards(); };
-send.onclick = async () => { if (!msg.value) return; await sendMessage(current, msg.value); msg.value = ""; alert("보냈어요. 다음에 거울 앞에 오시면 읽어 드려요."); };
+
+send.onclick = async () => {
+  if (!msg.value.trim()) return;
+  await sendMessage(current, msg.value.trim()); msg.value = "";
+  alert("보냈어요. 다음에 거울 앞에 오시면 읽어 드려요.");
+};
+
 async function renderCards() {
   const list = await mySeniors();
-  cards.innerHTML = list.map(s => `<div class="card l${s.level}" data-id="${s.seniorId}"><b>${s.name}</b> ${s.unread ? `<span class="badge">${s.unread}</span>` : ""}${s.away ? " (부재 모드)" : ""}<br>
-    마지막 확인 ${ago(s.lastSeen)} · 오늘 기분 ${s.todayMood ?? "-"} · 약 ${s.medToday ?? "-"}</div>`).join("") || "<p>연결된 어르신이 없어요. 어르신 화면의 6자리 번호로 연결하세요. (시연: 111111, 222222)</p>";
+  cards.innerHTML = list.map(s => `
+    <div class="card l${s.level ?? 0}" data-id="${esc(s.seniorId)}">
+      <div class="nm">${esc(s.name)} ${s.unread ? `<span class="badge">안 읽은 알림 ${s.unread}</span>` : ""}</div>
+      <div class="ago">마지막 확인 ${ago(s.lastSeen)}${s.away ? " · 부재 모드" : ""}</div>
+      <div class="row">오늘 기분 ${s.todayMood ?? "-"} · 약 <span class="tag">${medText(s.medToday)}</span></div>
+    </div>`).join("")
+    || `<div class="empty">연결된 어르신이 없어요.<br>어르신 화면의 6자리 번호로 연결해 주세요.<br><small>시연: 111111, 222222</small></div>`;
   cards.querySelectorAll(".card").forEach(c => c.onclick = () => open(c.dataset.id));
 }
+
+function renderBars(recs) {
+  const list = recs.slice(-14);
+  bars.innerHTML = list.map(r => `
+    <div class="bcol" title="${esc(r.date)} 기분 ${esc(r.mood ?? "-")}">
+      <i style="height:${Math.min(100, (r.mood ?? 0) * 11)}%"></i><span>${dayLabel(r.date)}</span>
+    </div>`).join("");
+  barsNone.style.display = list.length ? "none" : "block";
+}
+
+function renderAlerts() {
+  if (!current) return;
+  const mine = alerts.filter(a => a.seniorId === current).slice().reverse();
+  dAlerts.innerHTML = mine.map(a => `
+    <div class="a l${a.level ?? 0}">
+      <b>${esc(a.title)}</b>
+      <div class="body">${esc(a.body)}</div>
+      <div class="acts">
+        ${a.action === "call" ? `<a class="btn" href="tel:">전화하기</a>` : ""}
+        ${a.action === "care" ? `<button class="yel" data-care="1">방문미용 케어 예약하기</button>` : ""}
+      </div>
+      <time>${a.ts ? new Date(a.ts).toLocaleString("ko-KR") : ""}</time>
+    </div>`).join("") || `<div class="nodata">아직 알림이 없어요.</div>`;
+  dAlerts.querySelectorAll("[data-care]").forEach(b => b.onclick = () => alert("방문미용 케어 예약은 아직 준비 중이에요."));
+}
+
+function addMedRow(m = { name: "", time: "" }) {
+  const row = document.createElement("div");
+  row.className = "medrow";
+  row.innerHTML = `<input type="text" placeholder="약 이름" value="${esc(m.name)}"><input type="time" value="${esc(m.time)}"><button class="ghost" type="button">삭제</button>`;
+  row.querySelector("button").onclick = () => row.remove();
+  medList.appendChild(row);
+}
+addMed.onclick = () => addMedRow();
+
+saveSet.onclick = async () => {
+  const rows = [...medList.querySelectorAll(".medrow")];
+  const newMeds = rows
+    .map(r => ({ name: r.querySelector('input[type=text]').value.trim(), time: r.querySelector('input[type=time]').value }))
+    .filter(m => m.name);
+  const name = setName.value.trim() || "어르신";
+  const r = await updateSettings(current, { name, meds: newMeds });
+  if (r.error) return alert("저장하지 못했어요. 다시 해 주세요.");
+  alert("저장했어요.");
+  open(current);
+};
+
 async function open(id) {
   current = id; home.style.display = "none"; detail.style.display = "block";
+  window.scrollTo(0, 0);
   const [set, recs] = await Promise.all([getSettingsOf(id), getHistory(id, 14)]);
-  dName.textContent = set.name;
-  bars.innerHTML = recs.map(r => `<i style="height:${(r.mood ?? 0) * 10 + 5}%" title="${r.date} ${r.mood}"></i>`).join("") || "기록 없음";
-  awayBtn.textContent = set.away ? "부재 모드 끄기" : "부재 모드 켜기";
+  dName.textContent = `${set.name ?? ""}`;
+  call.href = "tel:";
+  renderBars(recs);
+  awayBtn.textContent = set.away ? "끄기" : "켜기";
+  awayBtn.className = set.away ? "warn" : "ghost";
   awayBtn.onclick = async () => { await updateSettings(id, { away: !set.away }); open(id); };
-  dAlerts.innerHTML = alerts.filter(a => a.seniorId === id).slice().reverse().map(a => `<div class="a l${a.level}"><b>${a.title}</b><br>${a.body}</div>`).join("");
+  setName.value = set.name ?? "";
+  medList.innerHTML = "";
+  (set.meds || []).forEach(addMedRow);
+  renderAlerts();
 }
+
 async function poll() {
   const fresh = await getAlerts(since);
+  let added = false;
   for (const a of fresh) {
-    since = Math.max(since, a.ts); alerts.push(a);
+    since = Math.max(since, a.ts);
+    if (seenIds.has(a.id)) continue;
+    seenIds.add(a.id); alerts.push(a); added = true;
     if (a.level >= 1 || a.type === "back") {
-      banner.style.display = "block"; banner.textContent = `[${a.seniorName}] ${a.title}`; banner.onclick = () => open(a.seniorId);
-      if (Notification.permission === "granted") new Notification(a.title, { body: a.body });
+      banner.style.display = "block";
+      banner.textContent = `[${a.seniorName}] ${a.title}`;
+      banner.onclick = () => open(a.seniorId);
+      if ("Notification" in window && Notification.permission === "granted") new Notification(a.title, { body: a.body });
       navigator.vibrate?.(300);
     }
   }
-  if (fresh.length) current ? open(current) : renderCards();
+  if (added) {
+    if (current) renderAlerts(); // 설정 입력 중 화면을 다시 그리지 않도록 알림 영역만 갱신
+    else renderCards();
+  }
 }
+
 renderCards(); poll(); setInterval(poll, 5000);
 </script>
 </body></html>
