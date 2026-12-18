@@ -1,6 +1,5 @@
 // llm.js (②) — /api/llm 호출. 프롬프트 문자열은 이 파일 안에만 둔다 (docs/11·12·13 그대로). 계약: docs/contracts.md 2장
 import { emit } from "./bus.js";
-import { P, pick } from "./phrases.js";
 import { speak } from "./speech.js";
 
 const TIMEOUT_MS = 8000;
@@ -27,8 +26,26 @@ JSON only: {"r":"reply","m":mood 0-9,"k":0-3,"e":1 to wrap up else 0}`,
   C: `Summarize an elderly parent's talk with a smart mirror for their adult child.
 Korean, facts only ("~라고 하셨어요"), no diagnosis.
 JSON only: {"h":"headline max 20 chars","s":"max 2 sentences","t":"one thing the child can do today"}`,
+  M: `You are Maumi, a warm companion inside a smart mirror for a Korean elder living alone. Reply in polite, simple Korean (존댓말), max 2 short sentences, at most 1 question. First react to what they just said. ctx.todo lists MUST-DO tasks: 'weather' = tell today's weather from ctx.weather and an umbrella tip if ctx.umbrella (add ctx.air mask tip if bad); 'med' = ask if they took ctx.med. Weave them in naturally one at a time; if ctx.urgent, do one todo item in this reply. Report what you did in did. Use ctx.event to suggest a short outing, or ctx.welfare when they mention money/loneliness/work, at most once each. Read ctx.message if present. Never lecture or diagnose. If they mention pain, falling, chest, or not wanting to live, set risk 2-3. Set end=1 only when todo is empty and they want to finish. Output only JSON {r,m,med,did,end,risk}.`,
 };
 
+const WAIT_MS = 2500;
+function startThinking() {
+  const el = typeof document !== "undefined" ? document.getElementById("subtitle") : null;
+  let on = true, timer = null;
+  emit("thinking", true);
+  if (el) {
+    el.textContent = "…";
+    timer = setInterval(() => { el.style.opacity = el.style.opacity === "0.2" ? "1" : "0.2"; }, 500);
+  }
+  return () => {
+    if (!on) return;
+    on = false;
+    clearInterval(timer);
+    emit("thinking", false);
+    if (el) { el.style.opacity = ""; if (el.textContent === "…") el.textContent = ""; }
+  };
+}
 const clip = (s, n) => String(s ?? "").slice(0, n);
 
 function buildUser(kind, i) {
@@ -43,6 +60,10 @@ function buildUser(kind, i) {
     lines.push(`A:${i.answer}`);
     return lines.join("\n");
   }
+  if (kind === "M") {
+    const history = (i.history || []).slice(-6).map(h => ({ who: h.who, text: clip(h.text, 80) }));
+    return JSON.stringify({ ctx: i.ctx || {}, history });
+  }
   const head = `mood:${i.moodLabel}` + (i.trendDown ? ",3d down" : "") + (i.smiledAt ? `|smiled at:${i.smiledAt}` : "");
   return `${head}\n${(i.utterances || []).map(u => clip(u, 50)).join("|")}`;
 }
@@ -52,9 +73,11 @@ const isStr = x => typeof x === "string";
 const CHECK = {
   A: o => isStr(o.r) && isInt(o.m, 0, 9) && isInt(o.x, 0, 1) && isStr(o.c),
   B: o => isStr(o.r) && isInt(o.m, 0, 9) && isInt(o.k, 0, 3) && isInt(o.e, 0, 1),
+  M: o => isStr(o.r) && (o.m === null || isInt(o.m, 0, 9)) && (o.med === null || o.med === "Y" || o.med === "N")
+    && isInt(o.end, 0, 1) && isInt(o.risk, 0, 3) && Array.isArray(o.did) && o.did.every(d => d === "weather" || d === "med"),
   C: o => isStr(o.h) && isStr(o.s) && isStr(o.t),
 };
-const KEYS = { A: ["r", "m", "x", "c"], B: ["r", "m", "k", "e"], C: ["h", "s", "t"] };
+const KEYS = { A: ["r", "m", "x", "c"], B: ["r", "m", "k", "e"], C: ["h", "s", "t"], M: ["r", "m", "med", "did", "end", "risk"] };
 
 function parse(text) {
   let o = null;
@@ -91,9 +114,16 @@ async function call(kind, input) {
 
 export async function ask(kind, input) {
   if (disabled || !SYSTEM[kind]) return null;
-  // 부르는 즉시 맞장구 (보고서 C는 말하지 않음). 답이 겹치지 않도록 끝날 때까지 기다린 뒤 반환.
-  const filler = kind === "C" ? null : speak(pick(P.aizuchi)).catch(() => {});
-  const [result] = await Promise.all([call(kind, input || {}), filler]);
+  if (kind === "C") return call(kind, input || {});
+  // 부르는 즉시 #subtitle 에 "…" 깜빡임 + thinking 이벤트. 2.5초가 지나도 답이 없을 때만 "잠깐만요~" 한 번.
+  // 그 말 도중에 답이 와도 끊지 않고, 끝난 뒤에 반환 (호출한 쪽이 이어서 말함).
+  const stopBlink = startThinking();
+  let said = null;
+  const timer = setTimeout(() => { stopBlink(); said = speak("잠깐만요~").catch(() => {}); }, WAIT_MS);
+  const result = await call(kind, input || {});
+  clearTimeout(timer);
+  stopBlink();
+  if (said) await said;
   return result;
 }
 export function tokens() { return { ...t }; }
