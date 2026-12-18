@@ -163,6 +163,37 @@ t(`fill 변수 없으면 그대로 둠`, "{이름} 님", () => fill("{이름} �
 t(`pick 단일 원소`, 7, () => pick([7]));
 t(`pick 이 배열이 아니면 그대로 반환`, "abc", () => pick("abc"));
 
+// ---------- 4. HTML 필수 id 검사 (계약 5장·8장 + 현재 JS가 getElementById·전역 id로 쓰는 id) ----------
+// 디자인 적용 후에도 id가 빠지면 FAIL 로 잡힌다. 파일 로드 실패는 FAIL.
+async function loadIds(path) {
+  try {
+    const html = await (await fetch(path, { cache: "no-store" })).text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return new Set([...doc.querySelectorAll("[id]")].map(e => e.id));
+  } catch (e) {
+    return null;
+  }
+}
+const REQUIRED_IDS = [
+  { file: "mirror.html", label: "거울 화면 (계약 8장)", ids: [
+    "startBtn", "clock", "weatherIcon", "video", "faceScore", "subtitle", "phrase",
+    "choices", "btnMed", "btnOk", "btnHelp", "tokens", "emergency", "message", "devInput"] },
+  { file: "index.html", label: "시작 화면 (계약 5장)", ids: [
+    "pick", "toSenior", "toGuardian", "demoG", "senior", "sName", "sGo", "senior2", "code",
+    "sStart", "guardian", "gName", "gGo"] },
+  { file: "guardian.html", label: "보호자 화면 (계약 5장)", ids: [
+    "who", "switch", "notify", "banner", "home", "cards", "add", "detail", "back", "dName",
+    "bars", "barsNone", "msg", "send", "dAlerts", "setName", "medList", "addMed", "awayBtn",
+    "saveSet", "call"] },
+];
+for (const spec of REQUIRED_IDS) {
+  const ids = await loadIds(spec.file);
+  group(`HTML 필수 id — ${spec.file} · ${spec.label}`);
+  for (const id of spec.ids) {
+    t(`#${id} 존재`, true, () => ids ? ids.has(id) : `${spec.file} 로드 실패`);
+  }
+}
+
 // ---------- 렌더링 ----------
 const out = document.getElementById("out");
 let pass = 0, fail = 0;
