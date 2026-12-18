@@ -369,7 +369,8 @@ async function onWake(fromButton = false) {
     vars = { 호칭: set?.name || "어르신", 약이름: set?.meds?.[0]?.name || "약", 보호자: set?.guardianName || "가족" };
     ctxData = { med: store.local().med?.morning || null, mood: null, moodSource: null, concerns: "", noResponse: 0, utterances: [], secret: !!store.local().secret, phrase: null, turns: 0, risk: 0, emergency: false };
     noMedCtx = true;
-    await converse([], "네, 말씀하세요. 무슨 얘기를 나눠 볼까요?");   // 할 일 없이 LLM 과 자유 대화
+    if (!todayData) { try { todayData = await store.getToday(); wx = weatherLines(todayData); } catch { /* 행사·날씨 없이 진행 */ } }   // 아침 인사를 건너뛴 경우 ctx(행사·날씨) 재료가 비어 있던 문제
+    await converse([],"네, 말씀하세요. 무슨 얘기를 나눠 볼까요?");   // 할 일 없이 LLM 과 자유 대화
   } catch (e) { if (e !== ABORT) console.warn(e); }
   finally { noMedCtx = false; busy = false; ctxData = null; if (state !== "NIGHT") setState("IDLE"); refreshNight(); idleWait(); }
 }
