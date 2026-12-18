@@ -130,6 +130,15 @@ export function isDisabled()            // 402 받은 뒤 true
 | `"A"` | `{ face: "dark", change: -15, trendDown: true, answer: "그냥 그래 잠을 못 잤어" }` | `{ r: "...", m: 3, x: 1, c: "s" }` |
 | `"B"` | `{ face: "dark", change: -12, hint: "회상-자녀와 갔던 곳" \| null, history: [{ who: "M" \| "A", text: "..." }], answer: "..." }` | `{ r: "...", m: 3, k: 1, e: 0 }` |
 | `"C"` | `{ moodLabel: "low", trendDown: true, smiledAt: "바다" \| null, utterances: ["...", "..."] }` | `{ h: "...", s: "...", t: "..." }` |
+| `"M"` | `{ history: [{ who: "me" \| "user", text: "..." }] (최근 6개), ctx: { name, time, weather: ["..."], umbrella: bool, med: "약 이름", medDone: bool, message: "..." \| null, face: "dark" \| "neutral" \| "smile", turn: 숫자, todo: ["weather" \| "med"], urgent: bool, air: "..." \| null, event: { name, place } \| null, welfare: { name, summary } \| null } }` | `{ r: "...", m: 0~9 \| null, med: "Y" \| "N" \| null, end: 0 \| 1, risk: 0~3, did: ["weather" \| "med"] }` |
+- `M`(대화 주도): 최대 8턴. 실패 시 `null` → 고정 문장(phrases.js)으로 대체. `r` 은 말할 문장, `m` 은 기분 점수, `med` 는 복용 여부 답, `end` 1 이면 대화 종료, `risk` 는 0 없음 ~ 3 응급.
+- `M` ctx 추가 필드 (모두 `/api/today` 값에서 만든 것, 원본 공공데이터는 넣지 않음):
+  - `todo`: 아직 말하지 않은 필수 할 일 배열 (`"weather"` | `"med"`). 비면 `[]`.
+  - `urgent`: `true` 면 이번 턴 `r` 에서 `todo` 를 꼭 말해야 함.
+  - `air`: 미세먼지 등급 문장 또는 `null`.
+  - `event`: `{ name, place }` 문화행사 1개 또는 `null` (외출 힌트용).
+  - `welfare`: `{ name, summary }` 복지 1개(이름 + 한 줄 요약) 또는 `null` (힌트용).
+- `M` 출력 `did`: 이번 턴 `r` 에서 실제로 한 필수 할 일 배열 (예: `["weather"]`). 없으면 `[]`. flow 가 이 값으로 `todo` 를 줄임.
 - `c`: 걱정 코드 문자열 (`s` 수면 · `e` 식욕 · `p` 통증 · `l` 외로움 · `f` 피곤), 없으면 `""`
 - `k`: 0 없음 · 1 기분 낮음 · 2 자해 표현 · 3 응급 증상 / `x`, `e`: 0 또는 1
 - llm.js가 출력 키와 타입을 검사하고, 틀리면 `null`.

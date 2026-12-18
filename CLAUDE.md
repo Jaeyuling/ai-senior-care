@@ -52,7 +52,7 @@ One app, two roles: `index.html` start screen asks senior or guardian (docs/cont
 Edit only the files of the role the user tells you. If another file must change, stop and say so.
 
 ## Must-keep behaviors
-- Normal good-mood day uses 0 LLM calls. LLM only per docs/02.
+- Conversation is LLM-led (kind M, max 8 turns); fixed sentences only when the LLM fails.
 - Mic OFF while TTS speaks; start listening 0.3 s after TTS ends.
 - Any LLM/API failure → fixed sentence from `phrases.js`, never freeze.
 - Subtitles mirror every spoken sentence (large font).
