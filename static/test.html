@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>마음거울 단위 테스트</title>
+<style>
+  body{font:14px/1.5 -apple-system,"Apple SD Gothic Neo",sans-serif;margin:20px;color:#222}
+  h1{font-size:20px;margin:0 0 6px}
+  .sum{font-size:16px;font-weight:700;padding:10px 12px;border-radius:8px;margin:12px 0}
+  .sum.ok{background:#e6f6ec;color:#17643a}
+  .sum.ng{background:#fde8e8;color:#9b1c1c}
+  h2{font-size:15px;margin:20px 0 6px}
+  table{border-collapse:collapse;width:100%;table-layout:fixed}
+  th,td{border:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top;word-break:break-all}
+  th{background:#f5f5f5}
+  td.pass{color:#17643a;font-weight:700;width:60px}
+  td.fail{color:#9b1c1c;font-weight:700;width:60px;background:#fde8e8}
+  .small{color:#666;font-size:12px}
+  .c1{width:32%}.c2{width:22%}.c3{width:22%}
+</style>
+</head>
+<body>
+<h1>마음거울 단위 테스트</h1>
+<p class="small">대상: <code>rules.classify</code>, <code>weather.weatherLines</code>, <code>phrases.pickPhrase</code> (+ 보조: <code>isShortPositive</code>, <code>fill</code>, <code>pick</code>).<br>
+실행: <code>python server.py</code> 후 <code>http://localhost:5000/test.html</code> 열기 (ES 모듈이라 file:// 로는 동작하지 않음). 외부 호출 없음, LLM 호출 없음.</p>
+<div id="summary" class="sum">실행 중…</div>
+<div id="out"></div>
+
+<script type="module">
+import { classify, isShortPositive } from "./js/rules.js";
+import { weatherLines } from "./js/weather.js";
+import { pickPhrase, fill, pick } from "./js/phrases.js";
+
+const groups = [];
+let cur = null;
+function group(name) { cur = { name, rows: [] }; groups.push(cur); }
+
+// expected: 값(JSON 비교) 또는 { label, test(actual) -> boolean }
+function t(name, expected, fn) {
+  let actual, error = null;
+  try { actual = fn(); } catch (e) { error = e; }
+  let pass, expShow;
+  if (expected && typeof expected === "object" && typeof expected.test === "function") {
+    expShow = expected.label;
+    pass = !error && expected.test(actual);
+  } else {
+    expShow = JSON.stringify(expected);
+    pass = !error && JSON.stringify(actual) === expShow;
+  }
+  const actShow = error ? `예외: ${error.message}` : JSON.stringify(actual);
+  cur.rows.push({ name, expShow, actShow, pass });
+}
+// 값 포함 여부 검사용
+const has = (sub) => ({ label: `포함 "${sub}"`, test: a => typeof a === "string" && a.includes(sub) });
+const lacks = (sub) => ({ label: `미포함 "${sub}"`, test: a => typeof a === "string" && !a.includes(sub) });
+const idPrefix = (p) => ({ label: `id가 "${p}"로 시작`, test: a => !!a && String(a.id).startsWith(p) });
+
+// ---------- 1. rules.classify ----------
+group("rules.classify — 정상 입력");
+const RULE_CASES = [
+  ["살려주세요", "MED", "EMERGENCY"], ["그만할래", "MOOD", "STOP"], ["다시 말해줘", "MOOD", "REPEAT"],
+  ["비밀이야", "MOOD", "SECRET"], ["카메라 꺼줘", "MOOD", "CAM_OFF"], ["죽고 싶어", "MOOD", "RISK"],
+  ["다녀올게", "MED", "GO_OUT"], ["다녀왔어", "MED", "COME_BACK"], ["갔다 왔어", "MED", "COME_BACK"],
+  ["여행 가요", "MOOD", "AWAY"], ["자러 갈게", "MOOD", "SLEEP"],
+  ["먹었어", "MED", "MED_YES"], ["응", "MED", "MED_YES"], ["아직", "MED", "MED_NO"],
+  ["안 먹었어", "MED", "MED_NO"], ["까먹었어", "MED", "MED_NO"],
+  ["좋아", "MOOD", "MOOD_POS"], ["괜찮아", "MOOD", "MOOD_POS"],
+  ["안 좋아", "MOOD", "MOOD_NEG"], ["괜찮지 않아", "MOOD", "MOOD_NEG"], ["개운하지 않아", "MOOD", "MOOD_NEG"],
+  ["별로야", "MOOD", "MOOD_NEG"], ["잠을 못 잤어", "MOOD", "MOOD_NEG"], ["아파", "MOOD", "MOOD_NEG"],
+  ["안 아파", "MOOD", "MOOD_POS"], ["안 힘들어", "MOOD", "MOOD_POS"],
+];
+for (const [text, state, type] of RULE_CASES) t(`${state} "${text}"`, type, () => classify(text, state).type);
+
+group("rules.classify — 경계값·우선순위");
+t(`"응가 마려워" (MED, "응" 접두 오탐 방지)`, "OTHER", () => classify("응가 마려워", "MED").type);
+t(`"응응" (MED)`, "MED_YES", () => classify("응응", "MED").type);
+t(`"왔어" 는 귀가로 보지 않음 (MED)`, "OTHER", () => classify("왔어", "MED").type);
+t(`"안 아파 그런데 외로워" (부정의 부정 + 다른 부정)`, "MOOD_NEG", () => classify("안 아파 그런데 외로워", "MOOD").type);
+t(`EMERGENCY 가 STOP 보다 우선 ("그만 살려줘")`, "EMERGENCY", () => classify("그만 살려줘", "MOOD").type);
+t(`STOP 이 MED_YES 보다 우선 ("먹었으니 그만")`, "STOP", () => classify("먹었으니 그만", "MED").type);
+t(`RISK 가 일상 키워드보다 우선 ("여행 가고 싶은데 죽고 싶어")`, "RISK", () => classify("여행 가고 싶은데 죽고 싶어", "MOOD").type);
+t(`"안 먹" 같은 부정이 MED_YES 보다 우선 ("먹었는데 아직")`, "MED_NO", () => classify("먹었는데 아직", "MED").type);
+t(`상태가 없으면 OTHER ("좋아", state 없음)`, "OTHER", () => classify("좋아", undefined).type);
+t(`"좋아" 가 OTHER 가 아닌 MOOD 상태에서만 MOOD_POS`, "OTHER", () => classify("좋아", "MED").type);
+
+group("rules.classify — 누락 데이터·예외");
+t(`빈 문자열`, "OTHER", () => classify("", "MOOD").type);
+t(`공백만`, "OTHER", () => classify("   ", "MED").type);
+t(`null`, "OTHER", () => classify(null, "MOOD").type);
+t(`undefined`, "OTHER", () => classify(undefined, "MED").type);
+t(`숫자 입력 (예외 없이 OTHER)`, "OTHER", () => classify(123, "MOOD").type);
+t(`모르는 말`, "OTHER", () => classify("모르겠어", "MOOD").type);
+t(`결과는 항상 type 속성을 가짐`, { label: "type 문자열", test: a => typeof a === "string" }, () => classify(null, null).type);
+
+group("rules.isShortPositive");
+t(`"좋아" → true`, true, () => isShortPositive("좋아"));
+t(`"안 좋아" → false`, false, () => isShortPositive("안 좋아"));
+t(`20자 이상 긍정은 false`, false, () => isShortPositive("좋아요 정말 오늘은 날씨도 좋고 기분이 아주 좋아요"));
+t(`null → false`, false, () => isShortPositive(null));
+
+// ---------- 2. weather.weatherLines ----------
+const W = (weather = {}, air = {}) => ({ weather, air });
+const MISSING = "오늘 날씨 정보를 확인하지 못했어요.";
+
+group("weather.weatherLines — 정상 입력");
+t(`비 예보 + 시작시각 15 → "오후 3시쯤부터"`, { label: "포함 \"오후 3시쯤부터\"", test: a => a.lines[0].includes("오후 3시쯤부터") }, () => weatherLines(W({ umbrella: "yes", rainFrom: 15, rainNow: false })));
+t(`비 예보 → goOutLine 있음, ctx.rain true`, { label: "goOutLine 있음 & ctx.rain", test: a => !!a.goOutLine && a.ctx.rain === true }, () => weatherLines(W({ umbrella: "yes", rainFrom: 15 })));
+t(`지금 비 → 첫 줄 "지금 비가"`, { label: "포함 \"지금 비가\"", test: a => a.lines[0].includes("지금 비가") }, () => weatherLines(W({ rainNow: true, umbrella: "yes" })));
+t(`비 올 수도 (maybe, 시각 없음) → "오후에 비가 올 수도"`, { label: "포함 \"오후에 비가 올 수도\"", test: a => a.lines[0].includes("오후에 비가 올 수도") }, () => weatherLines(W({ umbrella: "maybe" })));
+t(`maybe 이면 ctx.clear false`, false, () => weatherLines(W({ umbrella: "maybe" })).ctx.clear);
+t(`눈 → icon snow, ctx.snow true`, { label: "icon snow & ctx.snow", test: a => a.icon === "snow" && a.ctx.snow === true }, () => weatherLines(W({ snow: true, umbrella: "no" })));
+t(`맑음 + 특별 조건 없음 → "오늘은 하늘이 맑아요.", ctx.clear true`, { label: "맑음 문장 & ctx.clear", test: a => a.lines[0] === "오늘은 하늘이 맑아요." && a.ctx.clear === true }, () => weatherLines(W({ sky: "clear", umbrella: "no" })));
+t(`추움 tmin 문장`, has("많이 추워요"), () => weatherLines(W({ tmin: -7 })).lines[0]);
+t(`더움 tmax 문장`, has("많이 더워요"), () => weatherLines(W({ tmax: 35 })).lines[0]);
+t(`미세먼지 나쁨(3) → 마스크`, has("마스크"), () => weatherLines(W({ umbrella: "no" }, { grade: 3 })).lines[0]);
+
+group("weather.weatherLines — 경계값");
+t(`tmin -5 (경계 포함) → 추움`, has("추워요"), () => weatherLines(W({ tmin: -5 })).lines[0]);
+t(`tmin -4 → 추움 아님 (기본 문장)`, lacks("추워요"), () => weatherLines(W({ tmin: -4 })).lines[0]);
+t(`tmax 33 (경계 포함) → 더움`, has("더워요"), () => weatherLines(W({ tmax: 33 })).lines[0]);
+t(`tmax 32 → 더움 아님`, lacks("더워요"), () => weatherLines(W({ tmax: 32 })).lines[0]);
+t(`미세먼지 2(보통) → 마스크 없음`, lacks("마스크"), () => weatherLines(W({}, { grade: 2 })).lines[0]);
+t(`시각 0 → "오전 12시"`, has("오전 12시"), () => weatherLines(W({ umbrella: "yes", rainFrom: 0 })).lines[0]);
+t(`시각 12 → "오후 12시"`, has("오후 12시"), () => weatherLines(W({ umbrella: "yes", rainFrom: 12 })).lines[0]);
+t(`시각 23 → "오후 11시"`, has("오후 11시"), () => weatherLines(W({ umbrella: "yes", rainFrom: 23 })).lines[0]);
+t(`시각 24 (범위 밖) → 시각 문구 없이 "오늘 비가 온대요"`, { label: "시각 없음 & \"오늘 비가 온대요\"", test: a => a.lines[0] === "오늘 비가 온대요. 나가실 때 우산 꼭 챙기세요." }, () => weatherLines(W({ umbrella: "yes", rainFrom: 24 })));
+t(`줄은 최대 2개 (비+추위+더위)`, 2, () => weatherLines(W({ umbrella: "yes", tmin: -10, tmax: 40 })).lines.length);
+
+group("weather.weatherLines — 누락 데이터·예외");
+t(`today = null → 안내 문장`, [MISSING], () => weatherLines(null).lines);
+t(`today = undefined → 안내 문장`, [MISSING], () => weatherLines(undefined).lines);
+t(`today = {} → 안내 문장, icon cloud`, { label: "안내 문장 & icon cloud", test: a => a.lines[0] === MISSING && a.icon === "cloud" }, () => weatherLines({}));
+t(`weather 가 문자열 → 안내 문장 (예외 없음)`, [MISSING], () => weatherLines({ weather: "맑음" }).lines);
+t(`air 가 null 이어도 동작`, { label: "예외 없음 & 배열", test: a => Array.isArray(a.lines) }, () => weatherLines({ weather: { umbrella: "no", sky: "clear" }, air: null }));
+t(`umbrella 값이 이상하면 "no" 로 처리 (비 아님)`, { label: "ctx.rain false", test: a => a.ctx.rain === false }, () => weatherLines(W({ umbrella: "abc", rainNow: false })));
+t(`숫자 문자열 tmin "-6" → 추움`, has("추워요"), () => weatherLines(W({ tmin: "-6" })).lines[0]);
+t(`숫자 아닌 문자열 tmin "abc" → 추움 아님 (예외 없음)`, lacks("추워요"), () => weatherLines(W({ tmin: "abc" })).lines[0]);
+t(`구름 많음 + 값 없음 → 기본 문장`, "오늘 날씨 괜찮아요.", () => weatherLines(W({ sky: "cloudy" })).lines[0]);
+
+// ---------- 3. phrases.pickPhrase ----------
+group("phrases.pickPhrase — 정상 입력");
+t(`moodLow → 위로 문장(c*)`, idPrefix("c"), () => pickPhrase({ moodLow: true }));
+t(`생일 familyEvent → f1`, { label: "id f1", test: a => a?.id === "f1" }, () => pickPhrase({ familyEvent: { type: "birthday" } }));
+t(`방문 familyEvent → f2`, { label: "id f2", test: a => a?.id === "f2" }, () => pickPhrase({ familyEvent: { type: "visit" } }));
+t(`기본 호출 → id/text 가진 객체`, { label: "id·text 문자열", test: a => typeof a?.id === "string" && typeof a?.text === "string" && a.text.length > 0 }, () => pickPhrase({}));
+t(`반환 객체는 id, text 두 키만 가짐`, ["id", "text"], () => Object.keys(pickPhrase({})).sort());
+
+group("phrases.pickPhrase — 경계값·중복 제외");
+t(`recentIds 가 c1~c3 이면 항상 c4 (20회)`, { label: "모두 c4", test: a => a.every(x => x === "c4") }, () => Array.from({ length: 20 }, () => pickPhrase({ moodLow: true, recentIds: ["c1", "c2", "c3"] }).id));
+t(`recentIds 가 c1~c4 전부면 후보를 되돌려 씀 (c*)`, { label: "모두 c*", test: a => a.every(x => x.startsWith("c")) }, () => Array.from({ length: 10 }, () => pickPhrase({ moodLow: true, recentIds: ["c1", "c2", "c3", "c4"] }).id));
+t(`moodLow 가 familyEvent 보다 우선`, idPrefix("c"), () => pickPhrase({ moodLow: true, familyEvent: { type: "birthday" } }));
+t(`알 수 없는 familyEvent 타입 → f* 아님`, { label: "f 아님", test: a => !!a && !String(a.id).startsWith("f") }, () => pickPhrase({ familyEvent: { type: "unknown" } }));
+
+group("phrases.pickPhrase — 누락 데이터·예외");
+t(`인자 없이 호출`, { label: "객체", test: a => typeof a?.id === "string" }, () => pickPhrase());
+t(`recentIds 가 null (예외 없음)`, { label: "객체", test: a => typeof a?.id === "string" }, () => pickPhrase({ recentIds: null }));
+t(`stats 가 null (예외 없음)`, { label: "객체", test: a => typeof a?.id === "string" }, () => pickPhrase({ stats: null }));
+
+group("보조: phrases.fill / pick");
+t(`fill 치환`, "영희 님, 안녕하세요", () => fill("{이름} 님, 안녕하세요", { 이름: "영희" }));
+t(`fill 변수 없으면 그대로 둠`, "{이름} 님", () => fill("{이름} 님", {}));
+t(`pick 단일 원소`, 7, () => pick([7]));
+t(`pick 이 배열이 아니면 그대로 반환`, "abc", () => pick("abc"));
+
+// ---------- 렌더링 ----------
+const out = document.getElementById("out");
+let pass = 0, fail = 0;
+for (const g of groups) {
+  const h = document.createElement("h2");
+  const gp = g.rows.filter(r => r.pass).length;
+  h.textContent = `${g.name}  (${gp}/${g.rows.length})`;
+  out.appendChild(h);
+  const tbl = document.createElement("table");
+  tbl.innerHTML = `<tr><th class="c1">테스트</th><th class="c2">예상 결과</th><th class="c3">실제 결과</th><th>판정</th></tr>`;
+  for (const r of g.rows) {
+    r.pass ? pass++ : fail++;
+    const tr = document.createElement("tr");
+    const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    tr.innerHTML = `<td>${esc(r.name)}</td><td>${esc(r.expShow)}</td><td>${esc(r.actShow)}</td>` +
+      `<td class="${r.pass ? "pass" : "fail"}">${r.pass ? "PASS" : "FAIL"}</td>`;
+    tbl.appendChild(tr);
+  }
+  out.appendChild(tbl);
+}
+const sum = document.getElementById("summary");
+sum.className = "sum " + (fail ? "ng" : "ok");
+sum.textContent = `전체 ${pass + fail}개 · 통과 ${pass} · 실패 ${fail}`;
+document.title = `${fail ? "FAIL" : "PASS"} ${pass}/${pass + fail} - 마음거울 단위 테스트`;
+</script>
+</body>
+</html>

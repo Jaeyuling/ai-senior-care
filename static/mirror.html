@@ -1,19 +1,55 @@
 <!DOCTYPE html>
-<!-- STUB (①이 진짜로 교체). 어르신 거울 화면. 요소 id는 docs/contracts.md 8장 -->
+<!-- 어르신 거울 화면 (①). 요소 id는 docs/contracts.md 8장 고정. 스타일은 css/mirror.css -->
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>마음거울</title>
-<style>body{background:#000;color:#fff;font-family:sans-serif;text-align:center}#subtitle{font-size:48px;min-height:120px}#video{width:320px;transform:scaleX(-1)}</style></head>
+<link rel="stylesheet" href="css/mirror.css"></head>
 <body>
-<div id="clock"></div><div id="weatherIcon" data-icon="sun"></div>
-<video id="video" autoplay muted playsinline></video><div id="faceScore"></div>
-<div id="message"></div><div id="subtitle"></div><div id="phrase"></div><div id="choices"></div>
-<button id="btnMed">복용 완료</button><button id="btnOk">괜찮아요</button><button id="btnHelp">도움 필요</button>
-<div id="tokens">LLM 0회</div><div id="emergency" hidden></div>
-<button id="startBtn">마음거울 켜기</button>
-<p><input id="devInput" placeholder="개발용: 여기에 대답 입력 후 Enter (스페이스바=얼굴 도착)" size="50"></p>
+<header class="top run-only">
+  <div id="clock"></div>
+  <div id="weatherIcon" data-icon="sun" aria-label="오늘 날씨"></div>
+</header>
+
+<main class="center run-only">
+  <video id="video" autoplay muted playsinline aria-label="카메라 화면"></video>
+  <div class="maum" aria-hidden="true">마음이</div>
+  <div id="faceScore"></div>
+</main>
+
+<section class="info run-only" aria-live="polite">
+  <div id="subtitle"></div>
+  <div id="phrase"></div>
+  <div id="message"></div>
+  <div id="choices"></div>
+</section>
+
+<nav class="controls run-only">
+  <button id="btnMed">복용 완료</button>
+  <button id="btnOk">괜찮아요</button>
+  <button id="btnHelp">도움 필요</button>
+</nav>
+
+<div id="tokens" class="run-only">LLM 0회</div>
+<div id="emergency" hidden></div>
+
+<div class="center-start">
+  <button id="startBtn">마음거울 켜기</button>
+</div>
+<p class="dev run-only"><input id="devInput" placeholder="개발용: 여기에 대답 입력 후 Enter (스페이스바=얼굴 도착)" size="50"></p>
 <script type="module">
 import { start } from "./js/flow.js";
 import { identity } from "./js/store.js";
 if (!identity().seniorId) location.href = "/";
 document.getElementById("startBtn").onclick = e => { e.target.hidden = true; start(); };
 </script>
+<script>
+// 시계·날짜 (flow.js 스텁에는 시계 코드가 없어서 화면 쪽에서만 표시)
+(function () {
+  const el = document.getElementById("clock"), W = ["일", "월", "화", "수", "목", "금", "토"];
+  function tick() {
+    const n = new Date(), hh = String(n.getHours()).padStart(2, "0"), mm = String(n.getMinutes()).padStart(2, "0");
+    el.innerHTML = `${hh}:${mm}<span class="date">${n.getFullYear()}년 ${n.getMonth() + 1}월 ${n.getDate()}일 (${W[n.getDay()]})</span>`;
+  }
+  tick(); setInterval(tick, 1000);
+})();
+</script>
+
 </body></html>

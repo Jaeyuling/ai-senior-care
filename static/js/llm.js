@@ -1,11 +1,96 @@
-// STUB (②가 진짜로 교체). 계약: docs/contracts.md 2장 llm.js — 스텁은 서버를 부르지 않음(크레딧 0)
+// llm.js (②) — /api/llm 호출. 프롬프트 문자열은 이 파일 안에만 둔다 (docs/11·12·13 그대로). 계약: docs/contracts.md 2장
 import { emit } from "./bus.js";
+import { P, pick } from "./phrases.js";
+import { speak } from "./speech.js";
+
+const TIMEOUT_MS = 8000;
 const t = { in: 0, out: 0, calls: 0 };
-const MOCK = {
-  A: { r: "잠을 설치셨구나. 밤에 무슨 걱정 있으셨어요?", m: 3, x: 1, c: "s" },
-  B: { r: "따님 생각이 많이 나셨군요. 같이 갔던 곳 중에 기억나는 데 있으세요?", m: 3, k: 1, e: 0 },
-  C: { h: "요즘 잠을 잘 못 주무세요", s: "밤에 잠을 설친다고 하셨어요.", t: "오늘 저녁 전화 한 통 드려 보세요." },
+let disabled = false;
+
+const SYSTEM = {
+  A: `You are 마음이, a smart mirror. An elderly Korean living alone just answered "오늘 기분은 어떠세요?".
+Reply in warm Korean 존댓말, max 40 chars, max 1 question. No medical advice. Input is noisy speech-to-text: infer meaning.
+JSON only: {"r":"reply","m":mood 0-9,"x":1 if down or wants to talk more else 0,"c":"codes"}
+c: s=sleep e=appetite p=pain l=lonely f=tired, e.g. "sl", "" if none.`,
+  B: `You are 마음이, a smart-mirror companion for an elderly Korean living alone.
+Reply in warm Korean 존댓말, max 60 chars: empathize, then max 1 question.
+No medical/drug advice, politics or religion. Gently encourage contact with family.
+Input is noisy speech-to-text: infer meaning. Last A line is the new message.
+face: if it drops, gently ask what's wrong; if smile, stay on topic.
+HINT: weave in naturally. Welfare hint: never promise eligibility; offer to ask the welfare center.
+k: 0 none, 1 low mood, 2 self-harm talk (empathize, ask to contact guardian), 3 chest pain/can't breathe/fell.
+JSON only: {"r":"reply","m":mood 0-9,"k":0-3,"e":1 to wrap up else 0}`,
+  C: `Summarize an elderly parent's talk with a smart mirror for their adult child.
+Korean, facts only ("~라고 하셨어요"), no diagnosis.
+JSON only: {"h":"headline max 20 chars","s":"max 2 sentences","t":"one thing the child can do today"}`,
 };
-export async function ask(kind, input) { await new Promise(r => setTimeout(r, 600)); t.calls++; emit("tokens", { ...t }); return { ...MOCK[kind] }; }
+
+const clip = (s, n) => String(s ?? "").slice(0, n);
+
+function buildUser(kind, i) {
+  if (kind === "A") {
+    const head = `face:${i.face}(${i.change})` + (i.trendDown ? " trend:down" : "");
+    return `${head}\n${i.answer}`;
+  }
+  if (kind === "B") {
+    const lines = [`face:${i.face}(${i.change})`];
+    if (i.hint) lines.push(`HINT:${i.hint}`);
+    for (const h of (i.history || []).slice(-4)) lines.push(`${h.who}:${h.text}`);  // 최근 2턴(M+A 2쌍)만
+    lines.push(`A:${i.answer}`);
+    return lines.join("\n");
+  }
+  const head = `mood:${i.moodLabel}` + (i.trendDown ? ",3d down" : "") + (i.smiledAt ? `|smiled at:${i.smiledAt}` : "");
+  return `${head}\n${(i.utterances || []).map(u => clip(u, 50)).join("|")}`;
+}
+
+const isInt = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
+const isStr = x => typeof x === "string";
+const CHECK = {
+  A: o => isStr(o.r) && isInt(o.m, 0, 9) && isInt(o.x, 0, 1) && isStr(o.c),
+  B: o => isStr(o.r) && isInt(o.m, 0, 9) && isInt(o.k, 0, 3) && isInt(o.e, 0, 1),
+  C: o => isStr(o.h) && isStr(o.s) && isStr(o.t),
+};
+const KEYS = { A: ["r", "m", "x", "c"], B: ["r", "m", "k", "e"], C: ["h", "s", "t"] };
+
+function parse(text) {
+  let o = null;
+  try { o = JSON.parse(text); } catch (e) {
+    const m = String(text).match(/\{[\s\S]*\}/);
+    if (m) { try { o = JSON.parse(m[0]); } catch (e2) { /* 아래에서 null */ } }
+  }
+  return o && typeof o === "object" ? o : null;
+}
+
+async function call(kind, input) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch("/api/llm", {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: ctrl.signal,
+      body: JSON.stringify({ kind, system: SYSTEM[kind], user: buildUser(kind, input) }),
+    });
+    const d = await res.json();
+    if (d.code === 402) disabled = true;
+    if (d.error) return null;
+    if (d.usage) { t.in += d.usage.in || 0; t.out += d.usage.out || 0; }
+    t.calls++;
+    emit("tokens", { ...t });
+    const o = parse(d.text);
+    if (!o || !CHECK[kind](o)) return null;
+    return Object.fromEntries(KEYS[kind].map(k => [k, o[k]]));
+  } catch (e) {
+    return null;   // 네트워크 오류·8초 초과(abort)·JSON 오류
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function ask(kind, input) {
+  if (disabled || !SYSTEM[kind]) return null;
+  // 부르는 즉시 맞장구 (보고서 C는 말하지 않음). 답이 겹치지 않도록 끝날 때까지 기다린 뒤 반환.
+  const filler = kind === "C" ? null : speak(pick(P.aizuchi)).catch(() => {});
+  const [result] = await Promise.all([call(kind, input || {}), filler]);
+  return result;
+}
 export function tokens() { return { ...t }; }
-export function isDisabled() { return false; }
+export function isDisabled() { return disabled; }
