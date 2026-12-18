@@ -19,6 +19,9 @@ let curAudio = null;      // 재생 중인 오디오 (stopAll 이 즉시 멈춤)
 let curStop = null;
 const FETCH_MS = 2500;
 const elevenOn = () => elevenFails < 2;
+// 호출어 "마음아" 감지 (대기 중에만 켜짐). 말하기·듣기 중에는 잠시 멈춘다.
+let wakeWanted = false, wakeHeld = false, wakeRecog = null, wakeCb = null;
+const WAKE_RE = /마음\s*아/;
 
 function pickVoice() {
   if (!("speechSynthesis" in window)) return;
@@ -156,6 +159,7 @@ export async function speak(text, opts = {}) {
     await prev;
     if (myToken !== speakToken) return; // stopAll 이후 취소
     // 함정 #1: 말하는 동안 마이크 끄기
+    pauseWake();
     if (cancelListen) cancelListen(null);
     try { recog && recog.abort(); } catch (e) {}
     speaking = true;
@@ -179,6 +183,7 @@ export async function speak(text, opts = {}) {
     }
     speaking = false;
     lastEnd = Date.now();
+    resumeWake();
     emit("speak:end", { text });
   })();
   ttsDone = run.catch(() => {});
@@ -191,6 +196,7 @@ export async function listen(opts = {}) {
   const wait = RESUME_DELAY - (Date.now() - lastEnd);
   if (wait > 0) await new Promise(r => setTimeout(r, wait));
   if (cancelListen) cancelListen(null);
+  pauseWake();
 
   return new Promise(resolve => {
     const input = document.getElementById("devInput");
@@ -205,6 +211,7 @@ export async function listen(opts = {}) {
       if (input) input.onkeydown = null;
       try { recog && recog.abort(); } catch (e) {}
       recog = null;
+      resumeWake();
       resolve(value || null);
     };
     cancelListen = finish;
@@ -244,6 +251,56 @@ export async function listen(opts = {}) {
       finish(null);
     }
   });
+}
+
+// 대기 중 호출어 감지: "마음아"가 들리면 stopWake 후 cb() 호출. 연속 인식이 끊기면 자동으로 다시 켠다.
+export function startWake(cb) {
+  wakeCb = cb; wakeWanted = true; wakeHeld = false;
+  wakeRun();
+}
+export function stopWake() {
+  wakeWanted = false; wakeCb = null;
+  try { wakeRecog && wakeRecog.abort(); } catch (e) {}
+}
+function pauseWake() {
+  wakeHeld = true;
+  try { wakeRecog && wakeRecog.abort(); } catch (e) {}
+}
+function resumeWake() {
+  wakeHeld = false;
+  if (wakeWanted) wakeRun();
+}
+function wakeRun() {
+  if (!wakeWanted || wakeHeld || wakeRecog || !sttOk || !SR) return;
+  try {
+    const r = new SR();
+    wakeRecog = r;
+    r.lang = LANG; r.continuous = true; r.interimResults = false; r.maxAlternatives = 1;
+    r.onresult = e => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0] ? e.results[i][0].transcript.trim() : "";
+        if (WAKE_RE.test(t) && wakeCb) {
+          console.log("[wake] 호출어 감지 ←", t);
+          const cb = wakeCb;
+          stopWake();
+          cb();
+          return;
+        }
+      }
+    };
+    r.onerror = e => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") {
+        wakeWanted = false; sttOk = false;
+      }
+    };
+    r.onend = () => {
+      if (wakeRecog === r) wakeRecog = null;
+      if (wakeWanted && !wakeHeld) setTimeout(wakeRun, 300);   // Chrome 이 무음으로 끊으면 다시 켬
+    };
+    r.start();
+  } catch (e) {
+    wakeWanted = false; wakeRecog = null;
+  }
 }
 
 export function stopAll() {
