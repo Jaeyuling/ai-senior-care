@@ -465,7 +465,7 @@ MOCK = {"A": {"r": "잠을 설치셨구나. 밤에 무슨 걱정 있으셨어요
         "B": {"r": "따님 생각이 많이 나셨군요. 같이 갔던 곳 중에 기억나는 데 있으세요?", "m": 3, "k": 1, "e": 0},
         "C": {"h": "요즘 잠을 잘 못 주무세요", "s": "밤에 잠을 설친다고 하셨어요.", "t": "오늘 저녁 전화 한 통 드려 보세요."},
         "M": {"r": "그러셨구나. 오늘은 어떻게 지내실 거예요?", "m": 5, "med": None, "end": 0, "risk": 0, "did": []}}
-LIMIT = {"A": 60, "B": 90, "C": 120, "M": 120}
+LIMIT = {"A": 60, "B": 90, "C": 120, "M": 300}
 ERR = {401: "auth", 402: "credit", 403: "forbidden", 404: "model", 429: "rate", 529: "overload"}
 
 
@@ -476,16 +476,28 @@ def llm():
     if os.getenv("LLM_MOCK", "1") == "1":
         return jsonify({"text": json.dumps(MOCK.get(kind, {}), ensure_ascii=False), "usage": {"in": 0, "out": 0}})
     from openai import OpenAI, APIStatusError, APITimeoutError
+    system, user = b.get("system") or "", b.get("user") or ""
+    if not system.strip():
+        print(f"[llm] 경고: kind={kind} system 이 비어 있음", flush=True)
+    if not user.strip():
+        print(f"[llm] 경고: kind={kind} user 가 비어 있음", flush=True)
     client = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.getenv("OPENROUTER_API_KEY"), timeout=8)
     for attempt in range(2):
         try:
             r = client.chat.completions.create(
                 model=os.getenv("APP_MODEL"), max_tokens=LIMIT.get(kind, 90),
                 response_format={"type": "json_object"},
-                messages=[{"role": "system", "content": b.get("system", "")},
-                          {"role": "user", "content": b.get("user", "")}])
+                extra_body={"reasoning": {"enabled": False}},
+                messages=[{"role": "system", "content": system},
+                          {"role": "user", "content": user}])
+            ch = r.choices[0]
+            content = ch.message.content
+            print(f"[llm] kind={kind} system={len(system)}자 user={len(user)}자 "
+                  f"finish_reason={ch.finish_reason} content={(content or '')[:100]!r}", flush=True)
+            if content is None or not content.strip():
+                return err("empty", 0)
             u = r.usage
-            return jsonify({"text": r.choices[0].message.content,
+            return jsonify({"text": content,
                             "usage": {"in": u.prompt_tokens if u else 0, "out": u.completion_tokens if u else 0}})
         except APITimeoutError:
             return err("timeout", 0)
