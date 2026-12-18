@@ -12,7 +12,7 @@ from pathlib import Path
 from flask import Flask, jsonify, request, send_from_directory
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)   # .env 가 시스템 환경변수보다 항상 우선
 ROOT = Path(__file__).parent
 DB = ROOT / "data" / "db.json"
 app = Flask(__name__, static_folder="static", static_url_path="")
@@ -473,7 +473,7 @@ ERR = {401: "auth", 402: "credit", 403: "forbidden", 404: "model", 429: "rate", 
 def llm():
     b = body()
     kind = b.get("kind", "A")
-    if os.getenv("LLM_MOCK", "1") == "1":
+    if is_mock():
         return jsonify({"text": json.dumps(MOCK.get(kind, {}), ensure_ascii=False), "usage": {"in": 0, "out": 0}})
     from openai import OpenAI, APIStatusError, APITimeoutError
     system, user = b.get("system") or "", b.get("user") or ""
@@ -521,6 +521,15 @@ def credit():
         return err("unknown", 0)
 
 
+def is_mock():
+    return os.getenv("LLM_MOCK", "1") == "1"
+
+
+@app.get("/api/status")
+def status():
+    return jsonify({"mock": is_mock(), "model": os.getenv("APP_MODEL") or ""})
+
+
 @app.post("/api/demo")
 def demo():
     b = body()
@@ -535,4 +544,9 @@ def demo():
 
 
 if __name__ == "__main__":
+    # debug 리로더가 프로세스를 두 번 띄우므로 실제 서버 프로세스에서만 한 번 출력
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        line = f"LLM: 실제({os.getenv('APP_MODEL')})" if not is_mock() else "LLM: 가짜(MOCK)"
+        bar = "=" * (len(line) * 2 + 8)
+        print(f"\n{bar}\n###  {line}  ###\n{bar}\n", flush=True)
     app.run(host="0.0.0.0", port=5000, debug=True)

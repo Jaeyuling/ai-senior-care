@@ -238,6 +238,9 @@ export function getState()                  // → "NIGHT" | "IDLE" | "WAKE" | "
 ### GET /api/credit
 `{ "remaining": 31.42, "limit": 35 }`
 
+### GET /api/status
+`{ "mock": true, "model": "모델명" }` — `mock` 은 `.env` 의 `LLM_MOCK=1` 여부. 화면의 "AI 실제/가짜" 표시용 (크레딧 0).
+
 ### GET /api/settings?seniorId= · POST /api/settings?seniorId=
 ```json
 { "name": "순자 님", "guardianName": "따님",

@@ -65,11 +65,12 @@ function tick(videoEl) {
   if (present) {
     lostSince = null; leaveSent = false;
     if (seenSince === null) seenSince = ts;
-    if (!arrived && ts - seenSince >= ARRIVE_MS) { arrived = true; emit("face:arrive", { ts }); }
+    // 페이지 시작 때 이미 얼굴이 있어도 1.5초 연속 보이면 보냄. face:leave 뒤 다시 보이면 또 보냄 (arrived 가 false 로 돌아오므로)
+    if (!arrived && ts - seenSince >= ARRIVE_MS) { arrived = true; console.log("[vision] face:arrive"); emit("face:arrive", { ts }); }
   } else {
     seenSince = null;
     if (lostSince === null) lostSince = ts;
-    if (arrived && !leaveSent && ts - lostSince >= LEAVE_MS) { leaveSent = true; arrived = false; emit("face:leave", { ts }); }
+    if (arrived && !leaveSent && ts - lostSince >= LEAVE_MS) { leaveSent = true; arrived = false; console.log("[vision] face:leave"); emit("face:leave", { ts }); }
   }
 }
 
@@ -79,7 +80,7 @@ export async function startVision(videoEl) {
     keysBound = true;
     document.addEventListener("keydown", e => {
       if (e.target && e.target.id === "devInput") return;
-      if (e.code === "Space") { arrived = true; emit("face:arrive", { ts: Date.now() }); }
+      if (e.code === "Space") { arrived = true; console.log("[vision] face:arrive (스페이스바)"); emit("face:arrive", { ts: Date.now() }); }
       if (e.key === "f") emit("fall", { ts: Date.now() });
     });
   }

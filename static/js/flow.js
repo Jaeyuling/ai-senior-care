@@ -3,7 +3,7 @@
 // 다른 모듈의 기능(표정 점수·LLM·응급 카운트다운)은 다시 만들지 않고 그대로 부른다.
 import { on } from "./bus.js";
 import { P, fill, pick, pickPhrase } from "./phrases.js";
-import { classify, isShortPositive } from "./rules.js";
+import { classify } from "./rules.js";
 import { weatherLines } from "./weather.js";
 import { initSpeech, speak, listen, stopAll } from "./speech.js";
 import { startVision, sessionSummary, markTurn, resetSession } from "./vision.js";
@@ -28,12 +28,22 @@ let demoTime = null, trendDown = false;
 let facePresent = false;                 // 현재 얼굴 감지 여부 (face 이벤트)
 let ready = false, started = false, pendingArrive = false;   // 초기화 완료 전 도착 신호 보류용
 let ctxData = null;                     // 이번 대화 기록
+let todayData = null;                   // /api/today 응답 (M 의 ctx 재료)
+let aiLabel = "", tokenCalls = 0;       // #tokens 옆 "AI 실제/가짜" 표시용
+const MAX_TURNS = 8;                    // M 대화 최대 턴
 
-const setState = s => { state = s; document.body.dataset.state = s; };
+const setState = s => { state = s; document.body.dataset.state = s; console.log("[flow] 상태", s); };
+
+function renderTokens() { $("tokens").textContent = `LLM ${tokenCalls}회` + (aiLabel ? ` · ${aiLabel}` : ""); }
 
 // ───────── 시간 ─────────
+// ?day=1 또는 localStorage "maum.forceDay"="1" → 밤(NIGHT 조용 모드) 건너뛰기 + 오늘 이미 인사했어도 다시 대화 (개발·시연용)
+function forceDay() {
+  try { return new URLSearchParams(location.search).get("day") === "1" || localStorage.getItem("maum.forceDay") === "1"; }
+  catch { return false; }
+}
 function nowHour() { return demoTime ? parseInt(demoTime, 10) : new Date().getHours(); }
-const isNight = () => { const h = nowHour(); return h >= 22 || h < 6; };
+const isNight = () => { if (forceDay()) return false; const h = nowHour(); return h >= 22 || h < 6; };
 function refreshNight() {
   if (busy || state === "EMERGENCY") return;
   const n = isNight();
@@ -111,7 +121,7 @@ async function turn(q, st) {
   for (let n = 0; n < 5; n++) {
     await say(text);
     const h = await hear();
-    if (h.btn) { if (h.btn === "med" && st !== "MED") { text = q; continue; } return h; }
+    if (h.btn) return h;
     if (!h.text) { if (silent++ >= 1) { if (ctxData) ctxData.noResponse++; return { text: null }; } text = P.reask.again; continue; }
     const c = classify(h.text, st);
     if (c.type === "REPEAT") { text = q; continue; }
@@ -125,52 +135,98 @@ async function turn(q, st) {
   return { text: null };
 }
 
+// ───────── M 대화 (LLM 주도) ─────────
+const faceCtx = f => (f === "smile" || f === "bright") ? "smile" : (f === "dark" || f === "tired") ? "dark" : "neutral";
+const AIR = { 1: "미세먼지 좋음", 2: "미세먼지 보통", 3: "미세먼지 나쁨", 4: "미세먼지 매우 나쁨" };
+const drop = (todo, k) => { const i = todo.indexOf(k); if (i >= 0) todo.splice(i, 1); };
+
+// ctx 는 /api/today 에서 뽑은 짧은 값만 (원본 공공데이터는 넣지 않음)
+function buildCtx(n, todo, message) {
+  const t = todayData || {}, d = new Date(), w = t.welfare && t.welfare[0];
+  return {
+    name: vars.호칭, time: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`,
+    weather: wx.lines || [], umbrella: !!(wx.ctx && wx.ctx.rain),
+    med: vars.약이름, medDone: ctxData.med === "Y", message: message || null,
+    face: faceCtx(lastFrame.face), turn: n,
+    todo: [...todo], urgent: todo.length > 0 && n >= 3,   // 3턴째부터는 남은 필수 일을 꼭 말하게 함
+    air: AIR[t.air && t.air.grade] || null,
+    event: t.event && t.event.name ? { name: t.event.name, place: t.event.place || "" } : null,
+    welfare: w ? { name: w.name, summary: w.summary || "" } : null,
+  };
+}
+
+function applyM(m, todo) {
+  if (m.m !== null) { ctxData.mood = m.m; ctxData.moodSource = "llm"; }
+  if (m.med) {
+    ctxData.med = m.med;
+    if (m.med === "Y") store.saveLocal({ med: { ...store.local().med, morning: "Y" } });
+    drop(todo, "med");
+  }
+  for (const k of m.did) drop(todo, k);
+  ctxData.risk = Math.max(ctxData.risk, m.risk);
+}
+
+// 고정 인사 → (어르신 말 → ask("M") → 마음이 말) 최대 MAX_TURNS 턴. history 는 최근 6개만 전달.
+async function converse(todo) {
+  const hist = [];
+  let message = null;
+  if (inbox.length) {
+    message = inbox.splice(0).map(m => `${m.from}: ${m.text}`).join(" / ");
+    $("message").textContent = message;
+  }
+  let line = fill(pick(nowHour() < 11 ? P.greet.morning : P.greet.afternoon), vars);
+  hist.push({ who: "me", text: line });
+  for (let n = 1; n <= MAX_TURNS; n++) {
+    const r = await turn(line, "MOOD");                  // line 을 말하고 어르신 말을 듣는다 (그만·반복·일상 키워드·응급 처리 포함)
+    let said;
+    if (r.btn === "med") { said = "(복용 완료 버튼을 눌렀어요)"; ctxData.med = "Y"; drop(todo, "med"); }
+    else if (r.btn === "ok") said = "괜찮아요";
+    else if (r.text) said = r.text;
+    else return;                                          // 끝내 무응답 → 대화 중단
+    hist.push({ who: "user", text: said });
+    const m = await ask("M", { history: hist.slice(-6), ctx: buildCtx(n, todo, message) });
+    message = null;                                       // 보호자 메시지는 첫 호출에만
+    if (!m) { await say(P.fail.llm); return; }            // LLM 실패 → 고정 문장
+    ctxData.turns = n; applyM(m, todo);
+    hist.push({ who: "me", text: m.r });
+    if (m.risk >= 3) { ctxData.emergency = true; await say(m.r); await doEmergency(); return; }
+    if (n === MAX_TURNS || (m.end === 1 && !todo.length)) { await say(m.r); return; }
+    line = m.r;                                           // 다음 턴에서 말하고 듣는다
+  }
+}
+
+// M 이 끝내 못 한 필수 일(weather, med)은 고정 문장으로 마무리
+async function finishTodo(todo) {
+  if (todo.includes("weather")) { await say((wx.lines || []).join(" ")); drop(todo, "weather"); }
+  if (todo.includes("med") && ctxData.noResponse < 2) {
+    const r = await turn(fill(P.med.ask, vars), "MED");
+    if (r.btn === "med" || r.c?.type === "MED_YES") { ctxData.med = "Y"; store.saveLocal({ med: { ...store.local().med, morning: "Y" } }); await say(P.med.yes); }
+    else if (r.c?.type === "MED_NO") { ctxData.med = "N"; await say(P.med.no); }
+    else await say(P.med.unclear);
+    drop(todo, "med");
+  }
+}
+
 // ───────── 아침 대화 ─────────
 async function morning() {
   resetSession();
   let completed = false;                 // 끝까지 정상 진행했을 때만 true
-  ctxData = { med: null, mood: null, moodSource: null, concerns: "", noResponse: 0, utterances: [], secret: !!store.local().secret, phrase: null };
+  ctxData = { med: null, mood: null, moodSource: null, concerns: "", noResponse: 0, utterances: [], secret: !!store.local().secret, phrase: null, turns: 0, risk: 0, emergency: false };
   const set = await store.getSettings();
   vars = { 호칭: set?.name || "어르신", 약이름: set?.meds?.[0]?.name || "약", 보호자: set?.guardianName || "가족" };
-  try { wx = weatherLines(await store.getToday()); } catch { /* 이전 값 유지 */ }
+  try { todayData = await store.getToday(); wx = weatherLines(todayData); } catch { /* 이전 값 유지 */ }
   $("weatherIcon").dataset.icon = wx.icon || "sun";
 
   try {
-    // GREET: 알림음 → 인사 + 날씨·우산 (+ 보호자 메시지)
+    // GREET: 알림음 → 고정 인사 한 줄. 이후 대화는 처음부터 끝까지 ask("M") (A·B 는 부르지 않음)
     setState("GREET"); await chime();
-    const greet = nowHour() < 11 ? P.greet.morning : P.greet.afternoon;
-    await say(fill(pick(greet), vars) + " " + (wx.lines || []).join(" "));
-    while (inbox.length) {
-      const m = inbox.shift(); $("message").textContent = `${m.from}: ${m.text}`;
-      await say(`${m.from} 님이 메시지를 보냈어요. ${m.text}`);
-    }
+    const todo = ["weather"];                              // 안전장치: 끝나기 전에 꼭 해야 할 일
+    const doneMed = store.local().med?.morning;
+    if (doneMed) ctxData.med = doneMed; else todo.push("med");
 
-    // MED: 이미 버튼으로 기록했으면 건너뜀
-    setState("MED");
-    const done = store.local().med?.morning;
-    if (done) ctxData.med = done;
-    else {
-      const r = await turn(fill(P.med.ask, vars), "MED");
-      if (r.btn === "med" || r.c?.type === "MED_YES") { ctxData.med = "Y"; store.saveLocal({ med: { ...store.local().med, morning: "Y" } }); await say(P.med.yes); }
-      else if (r.c?.type === "MED_NO") { ctxData.med = "N"; await say(P.med.no); }
-      else await say(P.med.unclear);
-    }
-
-    // MOOD: 규칙 분류 → 필요할 때만 LLM A (좋은 날은 0회)
     setState("MOOD");
-    const r = await turn(pick(P.mood.ask), "MOOD");
-    let goExtend = false;
-    if (r.btn === "ok") { ctxData.mood = 7; ctxData.moodSource = "rule"; await say(pick(P.mood.pos)); }
-    else if (r.text) {
-      const faceOk = lastFrame.face !== "dark" && lastFrame.face !== "tired" && lastFrame.change > -15;
-      if (r.c.type === "MOOD_POS" && isShortPositive(r.text) && faceOk) { ctxData.mood = 7; ctxData.moodSource = "rule"; await say(pick(P.mood.pos)); }
-      else {
-        const a = await ask("A", { face: lastFrame.face, change: lastFrame.change, trendDown, answer: r.text });
-        if (a) { ctxData.mood = a.m; ctxData.moodSource = "llm"; ctxData.concerns = a.c || ""; await say(a.r); goExtend = a.x === 1; }
-        else await say(P.fail.llm);
-      }
-    }
-    if (goExtend) { setState("EXTEND"); /* TODO(R4): LLM B 확장 대화 최대 4턴 + risk 연동. 지금은 건너뜀 */ }
+    await converse(todo);
+    if (!ctxData.emergency) await finishTodo(todo);        // M 이 못 한 필수 일은 고정 문장으로
 
     // PHRASE: 아침 한마디 → 키워드 한 번 듣기 ("다녀올게" 등)
     setState("PHRASE");
@@ -206,12 +262,18 @@ async function close(completed) {
   try { await speak(d.noResponse >= 2 ? P.close.noResponse : P.close.basic); } catch { /* 계속 */ }
   const sum = sessionSummary(), t = store.local();
   const utter = d.secret ? [] : d.utterances;
+  // 끝나면 ask("C") 로 보호자용 리포트 (비밀 모드이거나 말이 없으면 건너뜀 → 서버가 템플릿 리포트 생성)
+  let report = null;
+  if (utter.length) {
+    const moodLabel = d.mood === null ? "ok" : d.mood <= 3 ? "low" : d.mood >= 7 ? "good" : "ok";
+    report = await ask("C", { moodLabel, trendDown, smiledAt: sum.smiledAt || null, utterances: utter.slice(-6) });
+  }
   await store.saveSession({
     date: t.date, ts: Date.now(), kind: "morning",
     med: { name: vars.약이름, status: d.med }, mood: d.mood, moodSource: d.moodSource,
     face: { avg: sum.avg ?? 50, min: sum.min ?? 50, max: sum.max ?? 50 },
-    concerns: d.concerns, extended: false, turns: 0, activities: [], risk: 0, welfare: null,
-    noResponse: d.noResponse, secret: d.secret, phrase: d.phrase, utterances: utter, report: null, tokens: { in: 0, out: 0 },
+    concerns: d.concerns, extended: d.turns >= 3, turns: d.turns, activities: [], risk: d.risk, welfare: null,
+    noResponse: d.noResponse, secret: d.secret, phrase: d.phrase, utterances: utter, report, tokens: { in: 0, out: 0 },
   });
   store.saveLocal({ greeted: true });
   setState("IDLE");
@@ -233,7 +295,7 @@ async function onArrive() {
   busy = true;
   try {
     setState("WAKE");
-    if (!store.local().greeted) await morning();          // greeted 는 정상 완료 시 close() 에서 저장
+    if (forceDay() || !store.local().greeted) await morning();   // greeted 는 정상 완료 시 close() 에서 저장 (?day=1 이면 매번 새로 시작)
     else {                                                // 이미 했으면 키워드 듣기만
       setState("IDLE");
       const h = await hear();
@@ -247,7 +309,9 @@ async function onArrive() {
 export async function start() {
   if (started) return; started = true;
   // 1) 이벤트 구독·버튼을 startVision 보다 먼저 등록 → 첫 face:arrive 를 놓치지 않음
-  on("tokens", t => { $("tokens").textContent = `LLM ${t.calls}회`; });
+  renderTokens();
+  fetch("/api/status").then(r => r.json()).then(s => { aiLabel = s.mock ? "AI 가짜" : "AI 실제"; renderTokens(); }).catch(() => { /* 표시만 생략 */ });   // 시작 시 한 번
+  on("tokens", t => { tokenCalls = t.calls; renderTokens(); });
   on("face", f => { lastFrame = { face: f.face, change: f.change }; facePresent = !!f.present; });
   on("face:arrive", onArrive);
   on("face:leave", d => { if (!ready) pendingArrive = false; if (busy && state !== "EMERGENCY") awayTs = d.ts; });
