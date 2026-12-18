@@ -1,0 +1,308 @@
+<!DOCTYPE html><html lang="ko" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>마음거울 — 스마트 거울</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#4678F3',
+        'soft-sky-blue': '#E5EFFF',
+        'warm-ivory': '#FAF8F4',
+        'deep-navy': '#17243A',
+        'soft-peach': '#FFD8BD',
+        'gentle-mint': '#CDEDE2',
+        'emergency-red': '#E5484D',
+        'positive-green': '#21966B',
+        'success': '#176B4E',
+        'on-success': '#FFFFFF',
+        'warning': '#A65E14',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#2E60DE',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#214EC2',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#4678F3',
+        'light-on-secondary': '#161616',
+        'light-secondary-container': '#E5EFFF',
+        'light-on-secondary-container': '#17243A',
+        'light-tertiary': '#176B4E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#CDEDE2',
+        'light-on-tertiary-container': '#0F3D2E',
+        'light-error': '#C8282D',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFF0EC',
+        'light-on-error-container': '#8F1D22',
+        'light-background': '#FAF8F4',
+        'light-on-background': '#17243A',
+        'light-surface': '#FAF8F4',
+        'light-surface-dim': '#EAE6DC',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F1EA',
+        'light-surface-container': '#ECE8DF',
+        'light-surface-container-high': '#E3DFD5',
+        'light-surface-container-highest': '#D8D3C8',
+        'light-on-surface': '#17243A',
+        'light-surface-variant': '#E5EFFF',
+        'light-on-surface-variant': '#46546B',
+        'light-outline': '#65738A',
+        'light-outline-variant': '#E2DFD6',
+        'dark-primary': '#7CA4FF',
+        'dark-on-primary': '#0B1526',
+        'dark-primary-container': '#4678F3',
+        'dark-on-primary-container': '#161616',
+        'dark-secondary': '#A6C2FF',
+        'dark-on-secondary': '#0B1526',
+        'dark-secondary-container': '#182742',
+        'dark-on-secondary-container': '#E5EFFF',
+        'dark-tertiary': '#7CE0C0',
+        'dark-on-tertiary': '#09261B',
+        'dark-tertiary-container': '#14382C',
+        'dark-on-tertiary-container': '#CDEDE2',
+        'dark-error': '#FF8589',
+        'dark-on-error': '#3B080A',
+        'dark-error-container': '#B82227',
+        'dark-on-error-container': '#FFFFFF',
+        'dark-background': '#0D1626',
+        'dark-on-background': '#FFFFFF',
+        'dark-surface': '#0D1626',
+        'dark-surface-dim': '#09101C',
+        'dark-surface-bright': '#223250',
+        'dark-surface-container-lowest': '#080E18',
+        'dark-surface-container-low': '#142036',
+        'dark-surface-container': '#1A2842',
+        'dark-surface-container-high': '#223250',
+        'dark-surface-container-highest': '#2B3E5E',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-variant': '#1E2D47',
+        'dark-on-surface-variant': '#C8D6EC',
+        'dark-outline': '#8FA3C4',
+        'dark-outline-variant': '#2B3E5E',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+        'senior': ['"Noto Sans KR"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['64px', { lineHeight: '72px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-lg': ['24px', { lineHeight: '32px', letterSpacing: '2px', fontWeight: '600' }],
+        'senior-clock': ['72px', { lineHeight: '80px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'senior-clock-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'senior-subtitle': ['48px', { lineHeight: '64px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'senior-subtitle-mobile': ['32px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'senior-btn-lg': ['36px', { lineHeight: '46px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'senior-btn-lg-mobile': ['32px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'senior-btn': ['32px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'senior-info': ['28px', { lineHeight: '38px', letterSpacing: '0px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @keyframes orbBreathe {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    @keyframes waveCalm {
+      0%, 100% { transform: scaleY(0.55); opacity: 0.7; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+    .maeum-orb { animation: orbBreathe 4s ease-in-out infinite; }
+    .maeum-wave-1 { animation: waveCalm 1.6s ease-in-out infinite; }
+    .maeum-wave-2 { animation: waveCalm 1.6s ease-in-out 0.25s infinite; }
+    .maeum-wave-3 { animation: waveCalm 1.6s ease-in-out 0.5s infinite; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased">
+  <main class="relative min-h-[1024px] w-full overflow-hidden flex flex-col justify-between p-gutter-lg sm:p-gutter-xl bg-dark-surface gap-gutter-xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 단순하고 방해되지 않는 거울 반사 배경 + 부드러운 심야 네이비 앰비언트 라이팅 -->
+    <div class="absolute inset-0 z-0 pointer-events-none flex items-center justify-center">
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrAFtmdn_LnOBVKh6jskf0PcF_z1h6D4nhv9IVhVGtvfi3CyleMIITb1jWq-i7kU9BDJwZPHMcJuS-JKcnPH6CmPreLPMH4zSwdWDlFWqrN4jODLEJnW6WB8Sbai_-IlHrWRtiSBsMP7ovEyWwM1MckPEWYjt2yhlUOZ2es1YsA7aidNUU3uzGlnUmD6zN81ni3CZzmX48dS8k_UMu-iUoj433RnAGe5hLUMBOkTG_fADDg08tQgd4yMsxPg" alt="거울 반사 화면" class="w-full h-full object-cover object-center opacity-20">
+      <div class="absolute inset-0 bg-dark-surface/75"></div>
+      <div class="absolute -top-32 -left-24 w-96 h-96 rounded-full bg-primary-blue/20 blur-3xl"></div>
+      <div class="absolute bottom-24 -right-24 w-80 h-80 rounded-full bg-soft-peach/10 blur-3xl"></div>
+    </div>
+
+    <!-- 상단: 매우 큰 시계, 날짜(28px+), 알아보기 쉬운 날씨 아이콘 -->
+    <header class="relative z-10 flex flex-wrap items-start justify-between gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-xs min-w-0">
+        <div class="flex items-center gap-gutter-md">
+          <span class="font-senior text-senior-info text-dark-primary shrink-0" data-design-text-token="senior-info">오전</span>
+          <time class="font-senior text-senior-clock-mobile sm:text-senior-clock text-dark-on-surface tabular-nums drop-shadow-[0_2px_16px_rgba(255,255,255,0.18)]" data-design-text-token="senior-clock">
+            09:42
+          </time>
+        </div>
+        <p class="font-senior text-senior-info text-dark-on-surface text-balance" data-design-text-token="senior-info">
+          12월 18일 금요일
+        </p>
+      </div>
+
+      <!-- 큰 날씨 아이콘 + 기온 -->
+      <div class="flex items-center gap-gutter-md px-gutter-lg py-gutter-md rounded-xl bg-dark-surface-container-low/90 border border-dark-outline-variant shadow-[0_8px_24px_rgba(8,14,24,0.35)] shrink-0">
+        <span class="material-symbols-outlined text-senior-btn-lg-mobile sm:text-senior-btn-lg text-soft-peach" aria-hidden="true">wb_sunny</span>
+        <span class="font-senior text-senior-info text-dark-on-surface tabular-nums" data-design-text-token="senior-info">
+          8°C 맑음
+        </span>
+      </div>
+    </header>
+
+    <!-- 중앙 핵심 영역: AI 동반자 '마음이' 글로우 오브 + 한 번에 하나의 명확한 질문 (48px 주 자막) -->
+    <section aria-label="마음이 대화 자막" class="relative z-10 my-auto flex flex-col gap-gutter-lg">
+      <div class="inline-flex items-center gap-gutter-md self-start px-gutter-lg py-gutter-sm rounded-full bg-dark-surface-container-low/90 border border-dark-primary/50 shadow-[0_0_28px_rgba(70,120,243,0.28)]">
+        <!-- 살아 숨 쉬는 추상 글로우 오브 (마음이) -->
+        <span class="relative flex items-center justify-center w-11 h-11 shrink-0 maeum-orb" aria-hidden="true">
+          <span class="absolute inset-0 rounded-full bg-primary-blue/40 blur-md"></span>
+          <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" class="relative z-10">
+            <defs>
+              <radialGradient id="maeumMirrorOrb" cx="35%" cy="32%" r="68%">
+                <stop offset="0%" stop-color="#FFFFFF"></stop>
+                <stop offset="40%" stop-color="#7CA4FF"></stop>
+                <stop offset="78%" stop-color="#4678F3"></stop>
+                <stop offset="100%" stop-color="#FFD8BD"></stop>
+              </radialGradient>
+            </defs>
+            <circle cx="20" cy="20" r="16" fill="url(#maeumMirrorOrb)"></circle>
+          </svg>
+        </span>
+
+        <span class="font-senior text-senior-info text-dark-on-surface" data-design-text-token="senior-info">
+          마음이
+        </span>
+
+        <!-- 차분한 음성 대화 피드백 웨이브 -->
+        <span class="flex items-center gap-1 h-5 pl-gutter-xs" aria-hidden="true">
+          <span class="w-1 h-3 rounded-full bg-dark-primary maeum-wave-1"></span>
+          <span class="w-1 h-5 rounded-full bg-soft-sky-blue maeum-wave-2"></span>
+          <span class="w-1 h-3 rounded-full bg-soft-peach maeum-wave-3"></span>
+        </span>
+      </div>
+
+      <h1 id="mirror-subtitle" class="font-senior text-senior-subtitle-mobile sm:text-senior-subtitle text-dark-on-surface text-balance drop-shadow-[0_2px_18px_rgba(8,14,24,0.45)]" data-design-text-token="senior-subtitle">
+        “어르신, 오늘 아침 약 드셨어요?”
+      </h1>
+    </section>
+
+    <!-- 하단 응답 버튼 영역: 현재 질문에 해당하는 큰 버튼(96px 이상) + 찾기 쉬운 도움 버튼 -->
+    <footer class="relative z-10 flex flex-col gap-gutter-lg">
+      <!-- 질문 1 응답 버튼: 약 먹었어요 / 아직 안 먹었어요 -->
+      <div id="question-med-actions" class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
+        <button type="button" onclick="answerMedication(true)" data-component-id="mirror-button-med" data-component-type="button" data-component-variant="primary" class="min-h-24 px-gutter-lg py-gutter-md rounded-xl bg-primary-blue text-light-on-primary shadow-[0_12px_32px_rgba(70,120,243,0.34)] flex items-center justify-center gap-gutter-md transition-colors duration-state-change ease-state-change hover:opacity-95 focus-visible:outline focus-visible:outline-4 focus-visible:outline-dark-primary">
+          <span class="material-symbols-outlined text-senior-btn-lg-mobile sm:text-senior-btn-lg shrink-0" aria-hidden="true">check_circle</span>
+          <span class="font-senior text-senior-btn-lg-mobile sm:text-senior-btn-lg" data-design-text-token="senior-btn-lg">약 먹었어요</span>
+        </button>
+
+        <button type="button" onclick="answerMedication(false)" data-component-id="mirror-button-not-med" data-component-type="button" data-component-variant="secondary" class="min-h-24 px-gutter-lg py-gutter-md rounded-xl bg-dark-surface-container-low/95 text-dark-on-secondary-container border-2 border-dark-primary/70 flex items-center justify-center gap-gutter-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-container-high focus-visible:outline focus-visible:outline-4 focus-visible:outline-dark-primary">
+          <span class="material-symbols-outlined text-senior-btn-lg-mobile sm:text-senior-btn-lg shrink-0" aria-hidden="true">schedule</span>
+          <span class="font-senior text-senior-btn-lg-mobile sm:text-senior-btn-lg" data-design-text-token="senior-btn-lg">아직 안 먹었어요</span>
+        </button>
+      </div>
+
+      <!-- 질문 2 응답 버튼: 네, 괜찮아요 (질문 1 응답 후 표시) -->
+      <div id="question-wellbeing-actions" hidden class="grid grid-cols-1 gap-gutter-lg">
+        <button type="button" onclick="answerWellbeing()" data-component-id="mirror-button-ok" data-component-type="button" data-component-variant="primary" class="min-h-24 px-gutter-lg py-gutter-md rounded-xl bg-primary-blue text-light-on-primary shadow-[0_12px_32px_rgba(70,120,243,0.34)] flex items-center justify-center gap-gutter-md transition-colors duration-state-change ease-state-change hover:opacity-95 focus-visible:outline focus-visible:outline-4 focus-visible:outline-dark-primary">
+          <span class="material-symbols-outlined text-senior-btn-lg-mobile sm:text-senior-btn-lg shrink-0" aria-hidden="true">sentiment_satisfied</span>
+          <span class="font-senior text-senior-btn-lg-mobile sm:text-senior-btn-lg" data-design-text-token="senior-btn-lg">네, 괜찮아요</span>
+        </button>
+      </div>
+
+      <!-- 언제든 찾기 쉬운 긴급 도움 버튼 -->
+      <button type="button" onclick="requestHelp()" data-component-id="mirror-button-help" data-component-type="button" data-component-variant="destructive" class="w-full min-h-24 px-gutter-lg py-gutter-md rounded-xl bg-dark-error-container text-dark-on-error-container border-2 border-emergency-red flex items-center justify-center gap-gutter-md transition-colors duration-state-change ease-state-change hover:opacity-95 focus-visible:outline focus-visible:outline-4 focus-visible:outline-dark-error">
+        <span class="material-symbols-outlined text-senior-btn shrink-0" aria-hidden="true">emergency</span>
+        <span class="font-senior text-senior-btn" data-design-text-token="senior-btn">도움이 필요해요</span>
+      </button>
+    </footer>
+
+  </main>
+
+  <script>
+    function answerMedication(taken) {
+      var subtitle = document.getElementById('mirror-subtitle');
+      var medActions = document.getElementById('question-med-actions');
+      var wellbeingActions = document.getElementById('question-wellbeing-actions');
+      medActions.hidden = true;
+      wellbeingActions.hidden = false;
+      if (taken) {
+        subtitle.textContent = '“잘 하셨어요! 오늘 몸이나 기분은 괜찮으세요?”';
+      } else {
+        subtitle.textContent = '“물과 함께 천천히 드세요. 지금 컨디션은 괜찮으세요?”';
+      }
+    }
+
+    function answerWellbeing() {
+      var subtitle = document.getElementById('mirror-subtitle');
+      document.getElementById('question-wellbeing-actions').hidden = true;
+      subtitle.textContent = '“다행이에요. 오늘도 따뜻하고 편안한 하루 보내세요.”';
+    }
+
+    function requestHelp() {
+      var subtitle = document.getElementById('mirror-subtitle');
+      document.getElementById('question-med-actions').hidden = true;
+      document.getElementById('question-wellbeing-actions').hidden = true;
+      subtitle.textContent = '“보호자에게 바로 연락했어요. 잠시만 기다려 주세요.”';
+    }
+  </script>
+
+
+</body></html>

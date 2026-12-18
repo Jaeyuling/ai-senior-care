@@ -1,0 +1,439 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>마음거울 — 보호자 대시보드</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#4678F3',
+        'soft-sky-blue': '#E5EFFF',
+        'warm-ivory': '#FAF8F4',
+        'deep-navy': '#17243A',
+        'soft-peach': '#FFD8BD',
+        'gentle-mint': '#CDEDE2',
+        'emergency-red': '#E5484D',
+        'positive-green': '#21966B',
+        'success': '#176B4E',
+        'on-success': '#FFFFFF',
+        'warning': '#A65E14',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#2E60DE',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#214EC2',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#4678F3',
+        'light-on-secondary': '#161616',
+        'light-secondary-container': '#E5EFFF',
+        'light-on-secondary-container': '#17243A',
+        'light-tertiary': '#176B4E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#CDEDE2',
+        'light-on-tertiary-container': '#0F3D2E',
+        'light-error': '#C8282D',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFF0EC',
+        'light-on-error-container': '#8F1D22',
+        'light-background': '#FAF8F4',
+        'light-on-background': '#17243A',
+        'light-surface': '#FAF8F4',
+        'light-surface-dim': '#EAE6DC',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F1EA',
+        'light-surface-container': '#ECE8DF',
+        'light-surface-container-high': '#E3DFD5',
+        'light-surface-container-highest': '#D8D3C8',
+        'light-on-surface': '#17243A',
+        'light-surface-variant': '#E5EFFF',
+        'light-on-surface-variant': '#46546B',
+        'light-outline': '#65738A',
+        'light-outline-variant': '#E2DFD6',
+        'dark-primary': '#7CA4FF',
+        'dark-on-primary': '#0B1526',
+        'dark-primary-container': '#4678F3',
+        'dark-on-primary-container': '#161616',
+        'dark-secondary': '#A6C2FF',
+        'dark-on-secondary': '#0B1526',
+        'dark-secondary-container': '#182742',
+        'dark-on-secondary-container': '#E5EFFF',
+        'dark-tertiary': '#7CE0C0',
+        'dark-on-tertiary': '#09261B',
+        'dark-tertiary-container': '#14382C',
+        'dark-on-tertiary-container': '#CDEDE2',
+        'dark-error': '#FF8589',
+        'dark-on-error': '#3B080A',
+        'dark-error-container': '#B82227',
+        'dark-on-error-container': '#FFFFFF',
+        'dark-background': '#0D1626',
+        'dark-on-background': '#FFFFFF',
+        'dark-surface': '#0D1626',
+        'dark-surface-dim': '#09101C',
+        'dark-surface-bright': '#223250',
+        'dark-surface-container-lowest': '#080E18',
+        'dark-surface-container-low': '#142036',
+        'dark-surface-container': '#1A2842',
+        'dark-surface-container-high': '#223250',
+        'dark-surface-container-highest': '#2B3E5E',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-variant': '#1E2D47',
+        'dark-on-surface-variant': '#C8D6EC',
+        'dark-outline': '#8FA3C4',
+        'dark-outline-variant': '#2B3E5E',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans KR"', 'sans-serif'],
+        'headline': ['"Noto Sans KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+        'senior': ['"Noto Sans KR"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['64px', { lineHeight: '72px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-lg': ['24px', { lineHeight: '32px', letterSpacing: '2px', fontWeight: '600' }],
+        'senior-clock': ['72px', { lineHeight: '80px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'senior-clock-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'senior-subtitle': ['48px', { lineHeight: '64px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'senior-subtitle-mobile': ['32px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'senior-btn-lg': ['36px', { lineHeight: '46px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'senior-btn-lg-mobile': ['32px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'senior-btn': ['32px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'senior-info': ['28px', { lineHeight: '38px', letterSpacing: '0px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col pb-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 상단 헤더 -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md flex items-center justify-between gap-gutter-md border-b border-light-outline-variant bg-light-surface">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../role-selection/RoleSelection.html" aria-label="역할 선택으로 돌아가기" class="w-10 h-10 rounded-full bg-light-surface-container flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-high">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="flex flex-col">
+          <h1 class="font-headline text-title-lg text-light-primary" data-design-text-token="title-lg">마음거울</h1>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">보호자 안심 대시보드</span>
+        </div>
+      </div>
+      <span class="font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">
+        12월 18일 오전 09:42
+      </span>
+    </header>
+
+    <main class="px-page-margin pt-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- 1. 비정상 미활동 알림 섹션 -->
+      <section aria-label="긴급 및 주의 알림">
+        <!-- COMPONENT: alert-warning -->
+        <div id="inactivity-alert" role="alert" data-component-id="alert-warning" data-component-type="alert" data-component-variant="warning" class="flex items-start gap-gutter-md p-gutter-md rounded-lg bg-light-error-container text-light-on-error-container border border-soft-peach shadow-[0_6px_20px_rgba(200,40,45,0.06)]">
+          <span class="material-symbols-outlined text-headline-sm shrink-0" aria-hidden="true">notifications_active</span>
+          <div class="flex-1 flex flex-col gap-gutter-xs">
+            <span class="font-title text-title-md text-light-on-error-container" data-design-text-token="title-md">
+              장시간 미활동 감지
+            </span>
+            <p class="font-body text-body-md text-light-on-error-container text-balance" data-design-text-token="body-md">
+              박철수 어르신 댁에서 6시간 동안 움직임이 감지되지 않았습니다. 안부 확인을 권장합니다.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 여러 어르신 가족 구성원 카드 -->
+      <section aria-label="돌봄 가족 구성원" class="flex flex-col gap-gutter-sm">
+        <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">
+          함께 살피는 가족
+        </h2>
+
+        <div class="grid grid-cols-1 gap-gutter-md">
+          <!-- 가족 카드 1: 김영희 어르신 (선택됨) -->
+          <button type="button" onclick="selectMember('kim')" id="card-kim" class="w-full p-gutter-md rounded-lg bg-light-surface-container-lowest border-2 border-primary-blue text-left flex items-center justify-between gap-gutter-sm shadow-[0_8px_24px_rgba(70,120,243,0.10)] transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBjxrdVXS6KFuT0BPV1dNLD3XurLY05riXJ5PnnKsDskeBSP7ubsa1OljEioU366-oecComTMEqUPXbCwLTtpRr1vBb3o1t9UJq8Ie1A6tZQh9T4ERk27At2oQQZvOzh9CTSWxk2SSK9nUa-KfVNwp8iv1x4Q-KwL6iYxPptjQZGVF83YAjUeX9G6wW4xsoCKrwGcoy4OVnqWRSAiaUsiDoQhOyM184Vj8VF9gmD_7cJo0SdQ" alt="김영희 어르신" class="w-14 h-14 rounded-full object-cover border border-light-outline-variant shrink-0">
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <div class="flex items-center flex-wrap gap-gutter-xs">
+                  <span class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">김영희 어르신</span>
+                  <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">어머니</span>
+                </div>
+                <span class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">
+                  최근 활동: 12분 전 거실
+                </span>
+              </div>
+            </div>
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-gentle-mint text-light-on-tertiary-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">
+              안정
+            </span>
+          </button>
+
+          <!-- 가족 카드 2: 박철수 어르신 -->
+          <button type="button" onclick="selectMember('park')" id="card-park" class="w-full p-gutter-md rounded-lg bg-light-surface-container-lowest border border-light-outline-variant text-left flex items-center justify-between gap-gutter-sm shadow-[0_8px_24px_rgba(23,36,58,0.04)] transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCswhFlETVCdkWYHiekH6WKFtVA6I3u_Gd0pj30RmXcz77siDWhIU6fB0zsJ7ufvxbFTLeAKxtz96lkhSGSK0yWgxSe-aQAKBLKaewEVO9CYDBTe-4F01SiPd7Fc6yPhrviXQ_fAjOC-9Ez9vgQoRPa7m_5Qx72pA5Z2rLDvbYU7Yg7lMvNenLP0UnrSK_5j20FlLRMOVG35B0KP3mpsOyIT2-liHrRtdF1bDicwJqV2-lneH8" alt="박철수 어르신" class="w-14 h-14 rounded-full object-cover border border-light-outline-variant shrink-0">
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <div class="flex items-center flex-wrap gap-gutter-xs">
+                  <span class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">박철수 어르신</span>
+                  <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">아버지</span>
+                </div>
+                <span class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">
+                  최근 활동: 6시간 전 안방
+                </span>
+              </div>
+            </div>
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">
+              주의
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. 빠른 돌봄 액션: 따뜻한 말 전하기 & 안부 전화하기 -->
+      <section aria-label="빠른 안부 연락" class="grid grid-cols-2 gap-gutter-md">
+        <!-- COMPONENT: button-primary -->
+        <button type="button" onclick="toggleMessageBox()" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="min-h-14 px-gutter-sm py-gutter-md rounded-md bg-light-primary text-light-on-primary shadow-[0_8px_20px_rgba(46,96,222,0.22)] flex items-center justify-center gap-gutter-sm transition-colors duration-state-change ease-state-change hover:bg-light-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+          <span class="material-symbols-outlined text-title-lg shrink-0" aria-hidden="true">chat_bubble</span>
+          <span class="font-label text-label-lg whitespace-nowrap" data-design-text-token="label-lg">따뜻한 말 전하기</span>
+        </button>
+
+        <!-- COMPONENT: button-secondary -->
+        <button type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="min-h-14 px-gutter-md py-gutter-md rounded-md bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant shadow-[0_4px_14px_rgba(23,36,58,0.04)] flex items-center justify-center gap-gutter-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface-variant focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+          <span class="material-symbols-outlined text-title-lg text-primary-blue" aria-hidden="true">call</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">안부 전화하기</span>
+        </button>
+      </section>
+
+      <!-- 따뜻한 말 전하기 입력 패널 (기본 접힘) -->
+      <section id="message-composer" hidden class="p-gutter-md rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-[0_8px_24px_rgba(23,36,58,0.05)] flex flex-col gap-gutter-sm">
+        <label for="care-msg-input" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">
+          스마트 거울로 보낼 메시지
+        </label>
+        <textarea id="care-msg-input" rows="2" class="w-full rounded-md border-light-outline-variant bg-light-surface text-light-on-surface font-body text-body-md focus:border-light-primary focus:ring-light-primary" placeholder="예: 엄마, 오늘 날씨가 쌀쌀해요. 따뜻하게 입으세요!"></textarea>
+        <div class="flex justify-end gap-gutter-sm">
+          <button type="button" onclick="toggleMessageBox()" class="px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant font-label text-label-md">취소</button>
+          <button type="button" onclick="sendCareMessage()" class="px-gutter-md py-gutter-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-md">거울로 전송</button>
+        </div>
+      </section>
+
+      <!-- 4. 복약 완료 현황 -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-[0_8px_24px_rgba(23,36,58,0.05)] flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-lg text-primary-blue" aria-hidden="true">medication</span>
+            <h3 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">오늘의 복약 현황</h3>
+          </div>
+          <span id="med-badge" class="font-label text-label-md text-light-primary tabular-nums" data-design-text-token="label-md">1 / 2회 완료</span>
+        </header>
+
+        <div class="w-full h-2.5 rounded-full bg-soft-sky-blue overflow-hidden">
+          <div id="med-progress" class="w-1/2 h-full rounded-full bg-primary-blue"></div>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between py-gutter-xs border-b border-light-surface-container">
+            <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">오전 · 혈압약, 비타민 D</span>
+            <span id="med-morning" class="font-label text-label-md text-success tabular-nums" data-design-text-token="label-md">복용 완료 (09:15)</span>
+          </div>
+          <div class="flex items-center justify-between py-gutter-xs">
+            <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">저녁 · 관절 영양제</span>
+            <span class="font-label text-label-md text-light-on-surface-variant tabular-nums" data-design-text-token="label-md">예정 (19:00)</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- 5. 14일 정서적 안녕감 차트 -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-[0_8px_24px_rgba(23,36,58,0.05)] flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <div>
+            <h3 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">14일 정서 안녕감 추이</h3>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">대화 어조 및 표정 기반 마음 지수</p>
+          </div>
+          <span id="wellbeing-score" class="font-headline text-headline-sm text-light-primary tabular-nums" data-design-text-token="headline-sm">84점</span>
+        </header>
+
+        <!-- 정갈한 14일 SVG 라인 차트 -->
+        <div class="w-full pt-gutter-xs">
+          <svg viewBox="0 0 320 110" class="w-full h-28 overflow-visible" role="img" aria-label="최근 14일간 정서적 안녕감 변화 그래프">
+            <defs>
+              <linearGradient id="bluePeachFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4678F3" stop-opacity="0.20"></stop>
+                <stop offset="65%" stop-color="#FFD8BD" stop-opacity="0.14"></stop>
+                <stop offset="100%" stop-color="#FFD8BD" stop-opacity="0.0"></stop>
+              </linearGradient>
+            </defs>
+            <line x1="0" y1="25" x2="320" y2="25" stroke="#E2DFD6" stroke-dasharray="3 3" stroke-width="1"></line>
+            <line x1="0" y1="60" x2="320" y2="60" stroke="#E2DFD6" stroke-dasharray="3 3" stroke-width="1"></line>
+            <line x1="0" y1="95" x2="320" y2="95" stroke="#E2DFD6" stroke-width="1"></line>
+            <path d="M 8 54 L 32 48 L 56 50 L 80 40 L 104 44 L 128 36 L 152 38 L 176 32 L 200 35 L 224 28 L 248 30 L 272 24 L 296 26 L 312 22 L 312 95 L 8 95 Z" fill="url(#bluePeachFill)"></path>
+            <path d="M 8 54 L 32 48 L 56 50 L 80 40 L 104 44 L 128 36 L 152 38 L 176 32 L 200 35 L 224 28 L 248 30 L 272 24 L 296 26 L 312 22" fill="none" stroke="#4678F3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+            <circle cx="312" cy="22" r="4.5" fill="#4678F3" stroke="#FFFFFF" stroke-width="2"></circle>
+          </svg>
+          <div class="flex justify-between font-label text-label-sm text-light-on-surface-variant tabular-nums pt-gutter-xs">
+            <span data-design-text-token="label-sm">12/5</span>
+            <span data-design-text-token="label-sm">12/11</span>
+            <span data-design-text-token="label-sm">오늘 (12/18)</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- 6. 일일 AI 대화 요약 -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-[0_8px_24px_rgba(23,36,58,0.05)] flex flex-col gap-gutter-sm">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <!-- 마음이 미니 오브 -->
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="shrink-0">
+              <defs>
+                <radialGradient id="dashOrbMini" cx="35%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#FFFFFF"></stop>
+                  <stop offset="45%" stop-color="#4678F3"></stop>
+                  <stop offset="100%" stop-color="#FFD8BD"></stop>
+                </radialGradient>
+              </defs>
+              <circle cx="12" cy="12" r="10" fill="url(#dashOrbMini)"></circle>
+            </svg>
+            <h3 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">오늘의 마음이 대화 요약</h3>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">오전 09:20</span>
+        </header>
+        <p id="ai-summary-text" class="font-body text-body-md text-light-on-surface-variant text-balance" data-design-text-token="body-md">
+          어르신께서 간밤에 숙면을 취하셨다고 말씀하셨으며, 아침 식사 후 혈압약을 챙겨 드신 뒤 목소리 톤이 밝고 차분했습니다.
+        </p>
+      </article>
+
+      <!-- 7. 6자리 코드 연결 기능 -->
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-[0_8px_24px_rgba(23,36,58,0.05)] flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <div>
+            <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">새 스마트 거울 연결</h3>
+            <p class="font-body text-body-md text-light-on-surface-variant text-balance" data-design-text-token="body-md">어르신 댁 거울에 아래 6자리 코드를 입력하세요</p>
+          </div>
+          <span class="material-symbols-outlined text-title-lg text-primary-blue" aria-hidden="true">link</span>
+        </header>
+
+        <div class="py-gutter-md px-gutter-lg rounded-md bg-soft-sky-blue/60 border border-light-outline-variant flex items-center justify-center">
+          <span id="pairing-code" class="font-mono text-mono-lg text-light-primary tabular-nums" data-design-text-token="mono-lg">
+            4 8 2 9 1 5
+          </span>
+        </div>
+
+        <footer class="flex items-center gap-gutter-sm">
+          <button type="button" onclick="regenerateCode()" class="flex-1 py-gutter-sm px-gutter-md rounded-md bg-light-surface border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low">
+            <span data-design-text-token="label-md">새 코드 발급</span>
+          </button>
+          <button type="button" onclick="copyCode()" id="copy-btn" class="flex-1 py-gutter-sm px-gutter-md rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container">
+            <span data-design-text-token="label-md">코드 복사</span>
+          </button>
+        </footer>
+      </article>
+
+    </main>
+  </div>
+
+  <script>
+    function selectMember(id) {
+      var cardKim = document.getElementById('card-kim');
+      var cardPark = document.getElementById('card-park');
+      var score = document.getElementById('wellbeing-score');
+      var summary = document.getElementById('ai-summary-text');
+      var medMorning = document.getElementById('med-morning');
+
+      if (id === 'kim') {
+        cardKim.className = 'w-full p-gutter-md rounded-lg bg-light-surface-container-lowest border-2 border-primary-blue text-left flex items-center justify-between gap-gutter-sm shadow-[0_8px_24px_rgba(70,120,243,0.10)] transition-colors duration-state-change ease-state-change';
+        cardPark.className = 'w-full p-gutter-md rounded-lg bg-light-surface-container-lowest border border-light-outline-variant text-left flex items-center justify-between gap-gutter-sm shadow-[0_8px_24px_rgba(23,36,58,0.04)] transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low';
+        score.textContent = '84점';
+        summary.textContent = '어르신께서 간밤에 숙면을 취하셨다고 말씀하셨으며, 아침 식사 후 혈압약을 챙겨 드신 뒤 목소리 톤이 밝고 차분했습니다.';
+        medMorning.textContent = '복용 완료 (09:15)';
+      } else {
+        cardPark.className = 'w-full p-gutter-md rounded-lg bg-light-surface-container-lowest border-2 border-primary-blue text-left flex items-center justify-between gap-gutter-sm shadow-[0_8px_24px_rgba(70,120,243,0.10)] transition-colors duration-state-change ease-state-change';
+        cardKim.className = 'w-full p-gutter-md rounded-lg bg-light-surface-container-lowest border border-light-outline-variant text-left flex items-center justify-between gap-gutter-sm shadow-[0_8px_24px_rgba(23,36,58,0.04)] transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low';
+        score.textContent = '68점';
+        summary.textContent = '새벽 3시 이후 거울 앞 활동이 아직 감지되지 않았습니다. 어제 저녁 대화에서는 무릎이 조금 뻐근하다고 하셨습니다.';
+        medMorning.textContent = '확인 대기 중';
+      }
+    }
+
+    function toggleMessageBox() {
+      var box = document.getElementById('message-composer');
+      box.hidden = !box.hidden;
+    }
+
+    function sendCareMessage() {
+      var input = document.getElementById('care-msg-input');
+      input.value = '';
+      document.getElementById('message-composer').hidden = true;
+    }
+
+    function regenerateCode() {
+      var digits = [];
+      for (var i = 0; i < 6; i++) {
+        digits.push(Math.floor(Math.random() * 10));
+      }
+      document.getElementById('pairing-code').textContent = digits.join(' ');
+    }
+
+    function copyCode() {
+      var btn = document.getElementById('copy-btn');
+      btn.querySelector('span').textContent = '복사 완료';
+      setTimeout(function() {
+        btn.querySelector('span').textContent = '코드 복사';
+      }, 1500);
+    }
+  </script>
+
+
+</body></html>
