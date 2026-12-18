@@ -1,0 +1,277 @@
+/* 마음거울 어르신 거울 화면 (①). 색·크기 기준: docs/03_ux_rules.md, contracts.md §8 */
+:root {
+  --bg: #000;
+  --fg: #fff;
+  --sub: #d6d6d6;
+  --accent: #ffd54a;
+  --ok: #2fd27a;
+  --btn: #1e1e1e;
+  --btn-border: #ffffff;
+  --danger: #e53935;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 16px 24px 20px;
+  gap: 14px;
+}
+
+/* ---- 상단: 시계 · 날짜 · 날씨 ---- */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+#clock {
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+#clock .date {
+  display: block;
+  font-size: 26px;
+  font-weight: 500;
+  color: var(--sub);
+}
+#weatherIcon {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 120px;
+  min-height: 96px;
+  font-size: 84px;
+  line-height: 1;
+}
+#weatherIcon::before { content: "☀"; }
+#weatherIcon[data-icon="umbrella"]::before,
+#weatherIcon[data-icon="umbrella-small"]::before { content: "☂"; color: var(--accent); font-size: 96px; }
+#weatherIcon[data-icon="snow"]::before { content: "❄"; }
+#weatherIcon[data-icon="cold"]::before { content: "🧣"; }
+#weatherIcon[data-icon="hot"]::before { content: "🌡"; }
+#weatherIcon[data-icon="mask"]::before { content: "😷"; }
+#weatherIcon[data-icon="cloud"]::before { content: "☁"; }
+#weatherIcon[data-icon="sun"]::before { content: "☀"; color: var(--accent); }
+
+/* ---- 중앙: 카메라 + 마음이 ---- */
+.center {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-height: 300px;
+}
+#video {
+  width: min(460px, 46vw);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 20px;
+  border: 3px solid #3a3a3a;
+  background: #111;
+  transform: scaleX(-1);
+}
+.maum {
+  width: min(300px, 30vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 4px solid var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  font-size: 32px;
+  font-weight: 700;
+  background: radial-gradient(circle, #1b1b1b 0%, #000 75%);
+}
+#faceScore {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--sub);
+  font-size: 18px;
+}
+
+/* ---- 자막 · 한마디 · 메시지 ---- */
+#subtitle {
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+.info {
+  display: grid;
+  gap: 10px;
+}
+#phrase,
+#message {
+  padding: 12px 18px;
+  border-radius: 14px;
+  font-size: 30px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+#phrase { background: #161616; color: var(--fg); }
+#phrase:empty { display: none; }
+#message { background: #0d2a1a; color: var(--ok); font-weight: 700; }
+#message:empty { display: none; }
+
+/* ---- 선택지 ---- */
+#choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+#choices:empty { display: none; }
+#choices button {
+  min-height: 80px;
+  min-width: 160px;
+  padding: 0 24px;
+  font-size: 32px;
+  font-weight: 700;
+  border-radius: 16px;
+  border: 3px solid var(--btn-border);
+  background: var(--fg);
+  color: #000;
+  cursor: pointer;
+}
+
+/* ---- 하단 버튼 3개 ---- */
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.controls button,
+#startBtn {
+  min-height: 80px;
+  padding: 0 16px;
+  font-size: 34px;
+  font-weight: 700;
+  border-radius: 18px;
+  border: 3px solid var(--btn-border);
+  background: var(--btn);
+  color: var(--fg);
+  cursor: pointer;
+  font-family: inherit;
+}
+.controls button:focus-visible,
+#startBtn:focus-visible,
+#choices button:focus-visible {
+  outline: 5px solid var(--accent);
+  outline-offset: 3px;
+}
+#btnMed { border-color: var(--ok); }
+#btnOk { border-color: var(--fg); }
+#btnHelp {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+/* 처음 화면: [마음거울 켜기] 만 */
+#startBtn {
+  display: block;
+  margin: 0 auto;
+  min-width: min(480px, 90vw);
+  min-height: 96px;
+  font-size: 40px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #000;
+}
+/* 시작 전에는 거울 화면 요소를 숨김 (#startBtn 이 보이는 동안) */
+body:has(#startBtn:not([hidden])) .run-only { display: none; }
+
+/* ---- 구석: 토큰 카운터, 개발 입력 ---- */
+#tokens {
+  position: fixed;
+  right: 12px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #bdbdbd;
+  font-size: 16px;
+  z-index: 5;
+}
+.dev {
+  text-align: center;
+  opacity: 0.55;
+}
+#devInput {
+  width: min(560px, 90vw);
+  padding: 6px 10px;
+  font-size: 16px;
+  background: #111;
+  color: #ddd;
+  border: 1px solid #333;
+  border-radius: 6px;
+}
+
+/* ---- 응급 오버레이 (risk.js 가 내용을 채움) ---- */
+#emergency {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(120, 0, 0, 0.92);
+  color: #fff;
+  font-size: 44px;
+  font-weight: 700;
+  text-align: center;
+  padding: 24px;
+}
+
+/* ---- 반응형: 휴대폰 크기 ---- */
+@media (max-width: 900px) {
+  body { padding: 12px 14px 16px; }
+  #clock { font-size: 48px; }
+  #clock .date { font-size: 20px; }
+  #weatherIcon { font-size: 56px; min-width: 80px; min-height: 64px; }
+  #weatherIcon[data-icon="umbrella"]::before,
+  #weatherIcon[data-icon="umbrella-small"]::before { font-size: 64px; }
+  .center { flex-direction: column; min-height: 0; gap: 12px; }
+  #video { width: 100%; max-width: 420px; }
+  .maum { width: 160px; font-size: 22px; }
+  #subtitle { font-size: 48px; min-height: 96px; }
+  #phrase, #message { font-size: 24px; }
+}
+
+@media (max-width: 560px) {
+  #clock { font-size: 40px; }
+  #subtitle { font-size: 48px; }
+  .controls { grid-template-columns: 1fr; }
+  .controls button { font-size: 30px; }
+  #choices button { width: 100%; }
+  #tokens { bottom: 6px; right: 6px; font-size: 14px; }
+}
