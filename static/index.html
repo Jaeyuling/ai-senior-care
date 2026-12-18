@@ -1,36 +1,67 @@
 <!DOCTYPE html>
-<!-- 시작 화면: 역할 고르기. 계약: docs/contracts.md 5장 (모양만 ③이 다듬음) -->
+<!-- 시작 화면: 역할 고르기. 계약: docs/contracts.md 5장. 디자인: DESIGN.md 2-1 (모양만 변경) -->
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.json"><title>마음거울</title>
+<link rel="stylesheet" href="css/theme.css">
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%}
-body{font-family:sans-serif;max-width:480px;margin:0 auto;padding:20px 18px 28px;background:#14213d;color:#fff;text-align:center;min-height:100vh}
-h1{font-size:44px;margin:24px 0 12px}
-p{font-size:30px;line-height:1.4;margin:16px 0;font-weight:bold}
-button{display:block;width:100%;font-size:34px;font-weight:bold;padding:28px 16px;margin:18px 0;border:0;border-radius:24px;cursor:pointer;line-height:1.3}
-button small{display:block;font-size:22px;font-weight:normal;margin-top:6px}
-.sen{background:#ffd166;color:#14213d}
-.gua{background:#1d6fe0;color:#fff}
-input{font-size:32px;padding:20px;width:100%;box-sizing:border-box;border-radius:18px;border:0;margin-top:10px}
-#code{font-size:16vw;letter-spacing:1.2vw;font-weight:bold;color:#ffd166;line-height:1.2;margin:24px 0;white-space:nowrap}
-.small{font-size:20px;font-weight:normal;background:none;color:#cfd6e4;text-decoration:underline;padding:12px;margin-top:28px}
-.note{font-size:26px;color:#ffd166;font-weight:bold;margin-top:8px}
-section{display:none}
+html{min-height:100%}
+body{position:relative;overflow-x:hidden;min-height:100vh;text-align:center}
+/* 시안의 하늘색·복숭아 블러를 그라디언트로 */
+.glow{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(320px 320px at 50% -40px, rgba(229,239,255,.95), transparent 70%),
+    radial-gradient(240px 240px at 100% 140px, rgba(255,216,189,.5), transparent 70%)}
+main{position:relative;z-index:1;max-width:480px;margin:0 auto;min-height:100vh;
+  padding:var(--gap-xl) var(--page-margin);display:flex;flex-direction:column;gap:var(--gap-lg)}
+.brand{display:flex;flex-direction:column;align-items:center;gap:var(--gap-md);padding-top:var(--gap-lg)}
+.logo{width:96px;height:96px;border-radius:var(--radius-xl);background:var(--surface-card);
+  border:1px solid var(--outline-soft);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 12px 32px rgba(70,120,243,.14)}
+h1{font-size:40px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.75px}
+p{font-size:var(--fs-info);line-height:1.4;margin:0;font-weight:700;color:var(--text-muted);text-wrap:balance}
+section{display:none;flex-direction:column;gap:var(--gap-lg)}
+.btn small{display:block;font-size:22px;font-weight:400;margin-top:6px}
+.btn{flex-direction:column}
+.btn-xl,.btn-large{font-size:var(--fs-button)}
+.btn-ghost{min-height:56px;font-size:var(--fs-label);width:auto;align-self:center;padding:12px 24px;border-radius:var(--radius-pill)}
+.field{min-height:72px;font-size:26px;border-radius:var(--radius-md);text-align:center}
+#code{font-size:clamp(48px,16vw,76px);letter-spacing:.06em;font-weight:700;color:var(--primary-strong);
+  font-family:var(--font-mono);line-height:1.2;white-space:nowrap;
+  background:var(--surface-card);border:2px solid var(--outline-soft);border-radius:var(--radius-xl);
+  box-shadow:var(--shadow-card);padding:var(--gap-lg) var(--gap-sm)}
+.note{display:inline-block;align-self:center;font-size:var(--fs-label);color:var(--success);
+  background:var(--mint);border-radius:var(--radius-pill);padding:6px 16px}
 </style></head>
-<body>
-<h1>마음거울</h1>
+<body class="theme-light">
+<div class="glow" aria-hidden="true"></div>
+<main>
+<header class="brand">
+  <div class="logo">
+    <svg width="56" height="56" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs><radialGradient id="orbGrad" cx="38%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#FFFFFF"/><stop offset="42%" stop-color="#4678F3"/><stop offset="100%" stop-color="#FFD8BD"/>
+      </radialGradient></defs>
+      <rect x="11" y="5" width="34" height="46" rx="17" stroke="#4678F3" stroke-width="2.5" fill="#E5EFFF" fill-opacity="0.45"/>
+      <circle cx="28" cy="28" r="11" fill="url(#orbGrad)"/>
+      <circle cx="28" cy="28" r="14" stroke="#4678F3" stroke-opacity="0.25" stroke-width="1.5"/>
+    </svg>
+  </div>
+  <h1>마음거울</h1>
+</header>
+
 <section id="pick"><p>누가 쓰시나요?</p>
-  <button class="sen" id="toSenior">어르신<br><small>마음거울로 쓰기</small></button>
-  <button class="gua" id="toGuardian">보호자<br><small>가족 · 생활지원사</small></button>
-  <button class="small" id="demoG">시연용 보호자(민지)로 시작</button>
+  <button class="btn btn-xl btn-primary" id="toSenior">어르신<br><small>마음거울로 쓰기</small></button>
+  <button class="btn btn-xl btn-secondary" id="toGuardian">보호자<br><small>가족 · 생활지원사</small></button>
+  <button class="btn btn-ghost" id="demoG">시연용 보호자(민지)로 시작</button>
 </section>
-<section id="senior"><p>어떻게 불러 드릴까요?</p><input id="sName" placeholder="예: 순자 님"><button class="sen" id="sGo">다음</button></section>
-<section id="senior2"><p>보호자에게 이 번호를 알려 주세요</p><div id="code"></div><p class="note">보호자에게 알려 주세요</p><button class="sen" id="sStart">마음거울 시작</button></section>
-<section id="guardian"><p>보호자 이름</p><input id="gName" placeholder="예: 민지"><button class="gua" id="gGo">시작</button></section>
+<section id="senior"><p>어떻게 불러 드릴까요?</p><input class="field field-large" id="sName" placeholder="예: 순자 님"><button class="btn btn-large btn-primary" id="sGo">다음</button></section>
+<section id="senior2"><p>보호자에게 이 번호를 알려 주세요</p><div id="code"></div><span class="note">보호자에게 알려 주세요</span><button class="btn btn-large btn-primary" id="sStart">마음거울 시작</button></section>
+<section id="guardian"><p>보호자 이름</p><input class="field field-large" id="gName" placeholder="예: 민지"><button class="btn btn-large btn-primary" id="gGo">시작</button></section>
+</main>
 <script type="module">
 import { identity, registerSenior, registerGuardian } from "./js/store.js";
-const show = id => document.querySelectorAll("section").forEach(s => s.style.display = s.id === id ? "block" : "none");
+const show = id => document.querySelectorAll("section").forEach(s => s.style.display = s.id === id ? "flex" : "none");
 const me = identity();
 if (me.role === "senior" && me.seniorId) location.replace("/mirror.html");
 else if (me.role === "guardian" && me.guardianId) location.replace("/guardian.html");
