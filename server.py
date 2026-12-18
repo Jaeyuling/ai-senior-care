@@ -290,8 +290,67 @@ def fetch_disease(d, region):
     raise NotImplementedError("sources.md 에 감염병 요청 주소가 아직 없습니다")
 
 
+WELFARE_URLS = {"중앙부처": "https://apis.data.go.kr/B554287/NationalWelfareInformationsV001/NationalWelfarelistV001",
+                "지자체": "https://apis.data.go.kr/B554287/LocalGovernmentWelfareInformations/LcgvWelfarelist"}
+WELFARE_TAGS = [("서민금융", "money"), ("생활지원", "money"), ("일자리", "work"), ("신체건강", "health"), ("정신건강", "health"),
+                ("안전", "safety"), ("위기", "safety"), ("문화", "lonely"), ("여가", "lonely")]
+
+
+def welfare_side(label):
+    """복지로 목록 API 1개(XML) → 노년 대상 항목 리스트. 실패하면 예외."""
+    import requests
+    import xml.etree.ElementTree as ET
+    from urllib.parse import quote
+    key = os.environ["WELFARE_KEY"].strip()
+    k = key if "%" in key else quote(key, safe="")
+    extra = "&callTp=L&srchKeyCode=003&lifeArray=006" if label == "중앙부처" else "&srchKeyCode=003&lifeArray=006"
+    r = requests.get(f"{WELFARE_URLS[label]}?serviceKey={k}&pageNo=1&numOfRows=20{extra}", timeout=6)
+    root = ET.fromstring(r.content) if r.content[:1] == b"<" else None
+    txt = lambda n, t: (n.find(".//" + t).text or "") if n is not None and n.find(".//" + t) is not None else ""
+    if r.status_code != 200 or root is None:
+        why = txt(root, "returnAuthMsg") or txt(root, "errMsg") or r.text[:80]
+        print(f"[welfare] {label} HTTP {r.status_code} (키 {key[:4]}...) {why}")
+        raise RuntimeError(f"{label} HTTP {r.status_code} {why}")
+    code, msg = txt(root, "resultCode"), txt(root, "resultMessage") or txt(root, "resultMsg")
+    rows = root.findall(".//servList")
+    print(f"[welfare] {label} HTTP {r.status_code} resultCode={code} resultMsg={msg} 건수={len(rows)} (키 {key[:4]}...)")
+    if code not in ("0", "00"):
+        raise RuntimeError(f"{label} resultCode {code} {msg}")
+    out = []
+    for n in rows:
+        life = txt(n, "lifeArray") or txt(n, "lifeNmArray")
+        if life and "노년" not in life:
+            continue
+        theme = txt(n, "intrsThemaArray")
+        tags = []
+        for word, tag in WELFARE_TAGS:
+            if word in theme and tag not in tags:
+                tags.append(tag)
+        out.append({"id": txt(n, "servId"), "name": txt(n, "servNm")[:30], "target": "만 65세 이상",
+                    "summary": txt(n, "servDgst")[:60], "contact": txt(n, "jurOrgNm") or txt(n, "bizChrDeptNm") or "복지로 129",
+                    "tags": tags or ["money"]})
+    return out
+
+
 def fetch_welfare(d, region):
-    raise NotImplementedError("sources.md 에 복지서비스 요청 주소가 아직 없습니다")
+    """중앙부처 + 지자체 복지서비스. 한쪽이 실패하면 그쪽만 data/samples/welfare_*.json 사용(없으면 비움). 둘 다 실패면 예외."""
+    items, live = [], 0
+    for label, sample in (("중앙부처", "welfare_central"), ("지자체", "welfare_local")):
+        try:
+            got = welfare_side(label)
+            items.append(got); live += 1
+        except Exception as e:
+            print(f"[welfare] 샘플 사용: {fail_reason(e)}")
+            try:
+                items.append(json.loads((SAMPLES / f"{sample}.json").read_text(encoding="utf-8")))
+            except Exception:
+                items.append([])
+    if not live:
+        raise RuntimeError("복지 API 둘 다 실패")
+    merged = []  # 지자체·중앙부처를 번갈아 담아 최대 5개
+    for a, b in zip(*[x + [None] * (5 - len(x)) for x in items[::-1]]):
+        merged += [v for v in (a, b) if v]
+    return merged[:5]
 
 
 # 소스 이름 → (live 함수, 샘플 파일 → 값 변환 함수 또는 None)
