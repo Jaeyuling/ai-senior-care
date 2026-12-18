@@ -16,6 +16,7 @@ let seenSince = null, lostSince = null, arrived = false, leaveSent = false;
 
 on("speak:start", () => { speaking = true; });
 on("speak:end", () => { speaking = false; });
+on("demo", d => { if (d && d.key === "face") setOverride(d.value); });   // 시연 패널: smile | dark | real
 
 function score(b) {
   const smile = (b.mouthSmileLeft + b.mouthSmileRight) / 2;
