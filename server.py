@@ -304,7 +304,7 @@ def welfare_side(label):
     key = os.environ["WELFARE_KEY"].strip()
     k = key if "%" in key else quote(key, safe="")
     extra = "&callTp=L&srchKeyCode=003&lifeArray=006" if label == "중앙부처" else "&srchKeyCode=003&lifeArray=006"
-    r = requests.get(f"{WELFARE_URLS[label]}?serviceKey={k}&pageNo=1&numOfRows=20{extra}", timeout=6)
+    r = requests.get(f"{WELFARE_URLS[label]}?serviceKey={k}&pageNo=1&numOfRows=100{extra}", timeout=6)
     root = ET.fromstring(r.content) if r.content[:1] == b"<" else None
     txt = lambda n, t: (n.find(".//" + t).text or "") if n is not None and n.find(".//" + t) is not None else ""
     if r.status_code != 200 or root is None:
@@ -332,6 +332,16 @@ def welfare_side(label):
     return out
 
 
+WELFARE_GOOD = [("기초연금", 6), ("연금", 5), ("돌봄", 5), ("요양", 4), ("노인", 3), ("어르신", 3), ("치매", 3), ("독거", 3), ("건강", 1), ("의료", 1)]
+WELFARE_BAD = ["유공", "참전", "장애인", "보훈", "분양", "임대", "창업", "대출", "융자", "아동", "청년", "출산", "학자금"]
+
+
+def welfare_score(w):
+    t = w["name"] + " " + w["summary"]
+    return sum(v for k, v in WELFARE_GOOD if k in w["name"]) + sum(v // 2 or 1 for k, v in WELFARE_GOOD if k in w["summary"]) \
+        - sum(4 for k in WELFARE_BAD if k in t)
+
+
 def fetch_welfare(d, region):
     """중앙부처 + 지자체 복지서비스. 한쪽이 실패하면 그쪽만 data/samples/welfare_*.json 사용(없으면 비움). 둘 다 실패면 예외."""
     items, live = [], 0
@@ -347,9 +357,8 @@ def fetch_welfare(d, region):
                 items.append([])
     if not live:
         raise RuntimeError("복지 API 둘 다 실패")
-    merged = []  # 지자체·중앙부처를 번갈아 담아 최대 5개
-    for a, b in zip(*[x + [None] * (5 - len(x)) for x in items[::-1]]):
-        merged += [v for v in (a, b) if v]
+    merged = [v for x in items[::-1] for v in x]   # 지자체 → 중앙부처
+    merged.sort(key=welfare_score, reverse=True)     # 연금·돌봄 위주 (동점이면 원래 순서)
     return merged[:5]
 
 
