@@ -30,6 +30,15 @@ body div:not([id]), .top, .center, .info, .controls, .dev, p:has(#devInput) {
   border: 0 !important; border-radius: 0 !important; max-width: none !important;
 }
 
+
+/* mirror.css 의 위치값(top/bottom/left/right·높이)을 먼저 모두 초기화 → 위아래로 늘어나는 문제 방지 */
+#clock, #weatherIcon, #message, #phrase, #subtitle, #choices, #btnMed, #btnOk, #btnHelp,
+#faceScore, #tokens, #devInput, #startBtn {
+  top: auto !important; right: auto !important; bottom: auto !important; left: auto !important;
+  inset: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+  float: none !important;
+}
+
 /* 유리 스타일 공통 */
 #clock, #weatherIcon, #message, #subtitle, #faceScore,
 #btnMed, #btnOk, #btnHelp, #choices button {
@@ -44,25 +53,25 @@ body div:not([id]), .top, .center, .info, .controls, .dev, p:has(#devInput) {
 
 /* 위쪽: 시계(왼쪽) · 메시지(가운데) · 날씨(오른쪽) */
 #clock {
-  position: fixed !important; top: 24px; left: 24px; z-index: 2;
+  position: fixed !important; top: 24px !important; left: 24px !important; z-index: 2;
   padding: 10px 22px !important; border-radius: 20px !important;
   font-size: clamp(40px, 4.5vw, 72px) !important; font-weight: 700; line-height: 1.15;
   width: auto !important; margin: 0 !important;
 }
 #weatherIcon {
-  position: fixed !important; top: 24px; right: 24px; z-index: 2;
+  position: fixed !important; top: 24px !important; right: 24px !important; z-index: 2;
   width: 76px !important; height: 76px !important; border-radius: 50% !important;
   display: flex !important; align-items: center; justify-content: center;
   font-size: 38px !important; margin: 0 !important; padding: 0 !important; overflow: hidden;
 }
 #weatherIcon img, #weatherIcon svg { width: 44px !important; height: 44px !important; }
 #message {
-  position: fixed !important; top: 28px; left: 50%; transform: translateX(-50%); z-index: 2;
+  position: fixed !important; top: 28px !important; left: 50% !important; transform: translateX(-50%); z-index: 2;
   max-width: 50vw; padding: 10px 24px !important; border-radius: 999px !important;
   font-size: clamp(20px, 1.8vw, 28px) !important; margin: 0 !important; text-align: center;
 }
 #phrase {
-  position: fixed !important; top: 104px; left: 50%; transform: translateX(-50%); z-index: 2;
+  position: fixed !important; top: 104px !important; left: 50% !important; transform: translateX(-50%); z-index: 2;
   max-width: 60vw; margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important;
   color: rgba(255, 255, 255, 0.9) !important; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
   font-size: clamp(22px, 2vw, 32px) !important; text-align: center;
@@ -70,14 +79,14 @@ body div:not([id]), .top, .center, .info, .controls, .dev, p:has(#devInput) {
 
 /* 아래쪽: 자막 → 선택지 → 버튼 3개 */
 #subtitle {
-  position: fixed !important; bottom: 210px; left: 50%; transform: translateX(-50%); z-index: 2;
+  position: fixed !important; bottom: 210px !important; left: 50% !important; transform: translateX(-50%); z-index: 2;
   width: auto !important; max-width: 80vw; min-height: 0 !important;
   padding: 14px 36px !important; border-radius: 28px !important; margin: 0 !important;
   font-size: clamp(36px, 4vw, 60px) !important; font-weight: 700; line-height: 1.3; text-align: center;
-  display: block !important; max-height: 42vh; overflow: hidden;
+  display: block !important; max-height: 42vh !important; overflow: hidden;
 }
 #choices {
-  position: fixed !important; bottom: 124px; left: 50%; transform: translateX(-50%); z-index: 3;
+  position: fixed !important; bottom: 124px !important; left: 50% !important; transform: translateX(-50%); z-index: 3;
   display: flex !important; gap: 16px; margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important;
 }
 #choices button {
@@ -85,29 +94,29 @@ body div:not([id]), .top, .center, .info, .controls, .dev, p:has(#devInput) {
   font-size: 28px !important; cursor: pointer;
 }
 #btnMed, #btnOk, #btnHelp {
-  position: fixed !important; bottom: 24px; z-index: 3;
+  position: fixed !important; bottom: 24px !important; z-index: 3;
   width: 260px !important; height: 80px !important; margin: 0 !important; padding: 0 !important;
   border-radius: 999px !important; font-size: 30px !important; font-weight: 700; cursor: pointer;
 }
-#btnMed { left: calc(50% - 410px); }
-#btnOk { left: calc(50% - 130px); }
-#btnHelp { left: calc(50% + 150px); background: rgba(229, 72, 77, 0.45) !important; border-color: rgba(255, 150, 150, 0.5) !important; }
+#btnMed { left: calc(50% - 410px) !important; }
+#btnOk { left: calc(50% - 130px) !important; }
+#btnHelp { left: calc(50% + 150px) !important; background: rgba(229, 72, 77, 0.45) !important; border-color: rgba(255, 150, 150, 0.5) !important; }
 #btnMed:active, #btnOk:active, #btnHelp:active, #choices button:active { transform: scale(0.97); }
 
 /* 구석: 표정 점수(왼쪽 아래) · 토큰(오른쪽 아래) · 개발용 입력(왼쪽 아래 위) */
 #faceScore {
-  position: fixed !important; bottom: 24px; left: 24px; z-index: 2;
-  width: fit-content !important; height: auto !important; max-width: 200px;
+  position: fixed !important; bottom: 24px !important; left: 24px !important; z-index: 2;
+  width: fit-content !important; height: auto !important; max-width: 280px !important;
   padding: 6px 14px !important; border-radius: 999px !important; margin: 0 !important;
-  font-size: 16px !important;
+  font-size: 16px !important; white-space: nowrap; line-height: 1.4;
 }
 #tokens {
-  position: fixed !important; bottom: 24px; right: 24px; z-index: 2;
+  position: fixed !important; bottom: 24px !important; right: 24px !important; z-index: 2;
   font-size: 13px !important; color: rgba(255, 255, 255, 0.6) !important;
   background: none !important; border: 0 !important; margin: 0 !important;
 }
 #devInput {
-  position: fixed !important; bottom: 70px; left: 24px; z-index: 4;
+  position: fixed !important; bottom: 70px !important; left: 24px !important; z-index: 4;
   width: 240px !important; padding: 6px 10px; border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(0, 0, 0, 0.35); color: #fff;
   opacity: 0.15 !important; transition: opacity 0.2s;
@@ -116,7 +125,7 @@ body div:not([id]), .top, .center, .info, .controls, .dev, p:has(#devInput) {
 
 /* 켜기 버튼: 화면 가운데, 맨 앞 */
 #startBtn {
-  position: fixed !important; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 10;
+  position: fixed !important; top: 50% !important; left: 50% !important; transform: translate(-50%, -50%); z-index: 10;
   padding: 26px 64px !important; border-radius: 999px !important; border: 0 !important;
   background: #ffd166 !important; color: #14213d !important;
   font-size: clamp(32px, 3vw, 48px) !important; font-weight: 700; cursor: pointer;
