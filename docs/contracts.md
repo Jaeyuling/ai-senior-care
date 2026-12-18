@@ -372,6 +372,7 @@ POST /api/seen 이 오면: lastSeen 갱신, 경고 상태였다면 alert(type="b
 | id | 용도 | 쓰는 모듈 |
 |---|---|---|
 | `startBtn` | [마음거울 켜기] | flow |
+| `talkBtn` | [대화 시작] — 대기(IDLE) 중에만 보임, 누르면 "마음아" 호출과 같이 대화 시작 | flow |
 | `clock` | 시계·날짜 | flow |
 | `weatherIcon` | 날씨 아이콘 (`data-icon` 속성에 weather.icon 값) | flow |
 | `video` | 카메라 영상 (좌우 반전) | vision |

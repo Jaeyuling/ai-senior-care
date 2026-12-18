@@ -41,7 +41,7 @@ body div:not([id]), .top, .center, .info, .controls, .dev, p:has(#devInput) {
 
 /* 유리 스타일 공통 */
 #clock, #weatherIcon, #message, #subtitle, #faceScore,
-#btnMed, #btnOk, #btnHelp, #choices button {
+#btnMed, #btnOk, #btnHelp, #talkBtn, #choices button {
   background: rgba(255, 255, 255, 0.14) !important;
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.28) !important;
@@ -101,7 +101,15 @@ body div:not([id]), .top, .center, .info, .controls, .dev, p:has(#devInput) {
 #btnMed { left: calc(50% - 410px) !important; }
 #btnOk { left: calc(50% - 130px) !important; }
 #btnHelp { left: calc(50% + 150px) !important; background: rgba(229, 72, 77, 0.45) !important; border-color: rgba(255, 150, 150, 0.5) !important; }
-#btnMed:active, #btnOk:active, #btnHelp:active, #choices button:active { transform: scale(0.97); }
+/* 대화 시작: 하단 버튼 3개 바로 위 가운데. 대기(IDLE) 때만 flow.js 가 보이게 함 */
+#talkBtn {
+  position: fixed !important; bottom: 124px !important; left: calc(50% - 130px) !important; z-index: 3;
+  width: 260px !important; height: 80px !important; margin: 0 !important; padding: 0 !important;
+  border-radius: 999px !important; font-size: 30px !important; font-weight: 700; cursor: pointer;
+  background: rgba(60, 140, 255, 0.45) !important; border-color: rgba(160, 200, 255, 0.5) !important;
+}
+#talkBtn[hidden] { display: none !important; }
+#btnMed:active, #btnOk:active, #btnHelp:active, #talkBtn:active, #choices button:active { transform: scale(0.97); }
 
 /* 구석: 표정 점수(왼쪽 아래) · 토큰(오른쪽 아래) · 개발용 입력(왼쪽 아래 위) */
 #faceScore {

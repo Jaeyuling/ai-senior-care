@@ -5,7 +5,7 @@ import { on } from "./bus.js";
 import { P, fill, pick, pickPhrase } from "./phrases.js";
 import { classify } from "./rules.js";
 import { weatherLines } from "./weather.js";
-import { initSpeech, speak, listen, stopAll } from "./speech.js";
+import { initSpeech, speak, listen, stopAll, startWake, stopWake } from "./speech.js";
 import { startVision, sessionSummary, markTurn, resetSession } from "./vision.js";
 import { ask } from "./llm.js";
 import { runEmergency } from "./risk.js";   // import 해야 risk.js 의 fall 구독이 켜짐
@@ -28,11 +28,15 @@ let demoTime = null, trendDown = false;
 let facePresent = false;                 // 현재 얼굴 감지 여부 (face 이벤트)
 let ready = false, started = false, pendingArrive = false;   // 초기화 완료 전 도착 신호 보류용
 let ctxData = null;                     // 이번 대화 기록
+let noMedCtx = false;                   // true 면 LLM 에 약 정보 안 넘김 (호출어·버튼으로 시작한 자유 대화)
 let todayData = null;                   // /api/today 응답 (M 의 ctx 재료)
 let aiLabel = "", tokenCalls = 0;       // #tokens 옆 "AI 실제/가짜" 표시용
 const MAX_TURNS = 8;                    // M 대화 최대 턴
 
-const setState = s => { state = s; document.body.dataset.state = s; console.log("[flow] 상태", s); };
+const setState = s => {
+  state = s; document.body.dataset.state = s; console.log("[flow] 상태", s);
+  const tb = $("talkBtn"); if (tb) tb.hidden = s !== "IDLE" && s !== "NIGHT";   // 대화 시작 버튼은 대기·밤 모드에서만 보임 (누르는 건 사람이 직접 하는 일)
+};
 
 function renderTokens() { $("tokens").textContent = `LLM ${tokenCalls}회` + (aiLabel ? ` · ${aiLabel}` : ""); }
 
@@ -154,7 +158,7 @@ function buildCtx(n, todo, message) {
   return {
     name: vars.호칭, time: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`,
     weather: wx.lines || [], umbrella: !!(wx.ctx && wx.ctx.rain),
-    med: vars.약이름, medDone: ctxData.med === "Y", message: message || null,
+    med: noMedCtx ? null : vars.약이름, medDone: ctxData.med === "Y", message: message || null,   // 호출어 대화(noMedCtx)에서는 약 이름을 LLM 에 주지 않음 → 이미 확인한 약을 또 묻지 않음
     face: faceCtx(lastFrame.face), turn: n,
     todo: [...todo], urgent: todo.length > 0 && n >= 3,   // 3턴째부터는 남은 필수 일을 꼭 말하게 함
     air: AIR[t.air && t.air.grade] || null,
@@ -187,13 +191,13 @@ const fallbackLine = prev => CHAT_FALLBACK.find(s => !prev.some(p => same(p, s))
 //  ② 첫 대답 → ask("M") 이 반응 + 약 질문. 약 질문이 빠졌으면 코드가 "{약} 드셨어요?" 를 붙임
 //  ③ 다음 대답은 rules.classify(MED) 로 판정. 애매하면 한 번 더 물음
 //  ④ 그 뒤 자유 대화 (최대 MAX_TURNS). LLM 실패는 1번 재시도 → 중립 문장으로 계속
-async function converse(todo) {
+async function converse(todo, opener) {
   const hist = [];
   const msgs = inbox.splice(0);
   const message = msgs.length ? msgs.map(m => `${m.from}: ${m.text}`).join(" / ") : null;
   if (message) $("message").textContent = message;
 
-  let line = fill(pick(nowHour() < 11 ? P.greet.morning : P.greet.afternoon), vars);
+  let line = opener ?? fill(pick(nowHour() < 11 ? P.greet.morning : P.greet.afternoon), vars);
   if (todo.includes("weather") && (wx.lines || []).length) { line += " " + wx.lines.join(" "); drop(todo, "weather"); console.log("[flow] 날씨: 첫 인사에 포함"); }
   for (const m of msgs) line += ` 그리고 ${m.from} 님이 "${m.text}" 하고 메시지 보내셨어요.`;
   hist.push({ who: "me", text: line });
@@ -346,6 +350,26 @@ async function idleButton(b) {
   else if (b === "ok") await speak(pick(P.mood.pos));
 }
 
+// ───────── 호출어 "마음아" → 대화 다시 시작 (대기 중 + 얼굴이 보일 때만) ─────────
+function idleWait() {
+  if (state === "IDLE" && facePresent && ready && !busy && !emerg) startWake(onWake);
+}
+async function onWake(fromButton = false) {
+  if (!ready || busy || emerg) return;
+  if (state !== "IDLE" && !(fromButton === true && state === "NIGHT")) return;   // 호출어는 낮 대기 중만, 버튼은 밤에도 허용
+  stopWake();
+  busy = true;
+  try {
+    setState("MOOD");
+    const set = await store.getSettings();
+    vars = { 호칭: set?.name || "어르신", 약이름: set?.meds?.[0]?.name || "약", 보호자: set?.guardianName || "가족" };
+    ctxData = { med: store.local().med?.morning || null, mood: null, moodSource: null, concerns: "", noResponse: 0, utterances: [], secret: !!store.local().secret, phrase: null, turns: 0, risk: 0, emergency: false };
+    noMedCtx = true;
+    await converse([], "네, 말씀하세요. 무슨 얘기를 나눠 볼까요?");   // 할 일 없이 LLM 과 자유 대화
+  } catch (e) { if (e !== ABORT) console.warn(e); }
+  finally { noMedCtx = false; busy = false; ctxData = null; if (state !== "NIGHT") setState("IDLE"); refreshNight(); idleWait(); }
+}
+
 // ───────── 얼굴 도착 → WAKE ─────────
 async function onArrive() {
   if (!ready) { pendingArrive = true; return; }
@@ -354,6 +378,7 @@ async function onArrive() {
   store.seen();
   if (isNight()) return;
   busy = true;
+  stopWake();
   try {
     setState("WAKE");
     if (forceDay() || !store.local().greeted) await morning();   // greeted 는 정상 완료 시 close() 에서 저장 (?day=1 이면 매번 새로 시작)
@@ -364,7 +389,7 @@ async function onArrive() {
       else if (h.text) { const c = classify(h.text, "IDLE"); if (c.type === "EMERGENCY") await doEmergency(); else if (DAILY[c.type]) await daily(c.type); }
     }
   } catch (e) { if (e !== ABORT) console.warn(e); }
-  finally { busy = false; ctxData = null; if (state !== "NIGHT") setState("IDLE"); refreshNight(); }
+  finally { busy = false; ctxData = null; if (state !== "NIGHT") setState("IDLE"); refreshNight(); idleWait(); }
 }
 
 export async function start() {
@@ -375,7 +400,7 @@ export async function start() {
   on("tokens", t => { tokenCalls = t.calls; renderTokens(); });
   on("face", f => { lastFrame = { face: f.face, change: f.change }; facePresent = !!f.present; });
   on("face:arrive", onArrive);
-  on("face:leave", d => { if (!ready) pendingArrive = false; if (busy && state !== "EMERGENCY") awayTs = d.ts; });
+  on("face:leave", d => { if (!ready) pendingArrive = false; stopWake(); if (busy && state !== "EMERGENCY") awayTs = d.ts; });
   on("fall", () => { if (!emerg) doEmergency(); });
   on("demo", d => {
     if (d.key === "time") { demoTime = d.value; refreshNight(); }
@@ -391,6 +416,7 @@ export async function start() {
     if (busy) { pressed = "ok"; if (listening) stopAll(); } else idleButton("ok");
   };
   $("btnHelp").onclick = () => { doEmergency(); };
+  $("talkBtn").onclick = () => { onWake(true); };
 
   // 2) 초기화: 음성 → 카메라 → 보호자 메시지 → 오늘 정보. 끝나기 전 도착 신호는 보류했다가 아래에서 처리
   await initSpeech(); await startVision($("video"));
@@ -398,6 +424,6 @@ export async function start() {
   setInterval(async () => { inbox.push(...await store.getMessages()); }, 30000);
   try { wx = weatherLines(await store.getToday()); $("weatherIcon").dataset.icon = wx.icon || "sun"; } catch { /* 아이콘 기본값 */ }
 
-  ready = true; refreshNight(); setInterval(refreshNight, 30000);
+  ready = true; refreshNight(); setState(state); setInterval(refreshNight, 30000);   // 준비 끝 → #talkBtn 표시(IDLE일 때)
   if (pendingArrive) { pendingArrive = false; onArrive(); }   // 초기화 중 들어온 첫 도착 처리
 }
