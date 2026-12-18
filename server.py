@@ -16,6 +16,7 @@ load_dotenv()
 ROOT = Path(__file__).parent
 DB = ROOT / "data" / "db.json"
 app = Flask(__name__, static_folder="static", static_url_path="")
+app.json.ensure_ascii = False  # 응답에서 한글이 \uXXXX 로 안 보이게
 lock = threading.Lock()
 H = 3600 * 1000
 
@@ -143,20 +144,189 @@ def my_seniors(gid):
 
 
 # ---- 어르신 데이터 -----------------------------------------------------------
+# ---- 공공데이터 (docs/22, 계약서 3장 /api/today) -------------------------------
+# 소스마다 함수 1개(fetch_*): 키는 .env 에서만 읽고, 실패하면 예외 → 그 소스만 샘플 → 샘플도 없으면 STUB.
+CACHE = ROOT / "data" / "cache"
+SAMPLES = ROOT / "data" / "samples"
+cache_lock = threading.Lock()
+SKY_NAME = {1: "clear", 3: "cloudy", 4: "overcast"}
+
+
+def stub_today(d):
+    return {"weather": {"umbrella": "yes", "rainFrom": 15, "rainNow": False, "snow": False, "tmin": -3, "tmax": 4, "sky": "cloudy"},
+            "air": {"grade": 2},
+            "event": {"name": "종로 어르신 노래교실", "place": "종로노인복지관", "date": d, "free": True},
+            "disease": None,
+            "welfare": [{"id": "w1", "name": "기초연금", "target": "만 65세 이상", "summary": "소득 기준에 맞으면 매달 연금 지급",
+                         "contact": "주민센터", "tags": ["money"]}]}
+
+
+def http_json(name, url, **params):
+    """GET → JSON. 실패하면 소스 이름·HTTP 상태·응답 앞 200자를 서버 터미널에 찍고 예외를 다시 던집니다.
+    (요청 주소는 키가 들어 있어 찍지 않습니다. 서비스 키는 params 로 넘기면 requests 가 인코딩합니다 = Decoding 키 전제.)"""
+    import requests
+    r = requests.get(url, params=params, timeout=5)
+    try:
+        r.raise_for_status()
+        return r.json()
+    except Exception:
+        print(f"[today] {name} HTTP {r.status_code} 응답: {r.text[:200]!r}")
+        raise
+
+
+def weather_base(now=None):
+    """기상청 단기예보 발표분: 오늘 02시(02:10 이후 조회 가능). 02:10 이전이면 어제 23시 발표분 → (YYYYMMDD, HHMM)."""
+    t = time.localtime(now or time.time())
+    if t.tm_hour * 60 + t.tm_min >= 2 * 60 + 10:
+        return time.strftime("%Y%m%d", t), "0200"
+    return time.strftime("%Y%m%d", time.localtime((now or time.time()) - 86400)), "2300"
+
+
+def parse_weather(raw, d):
+    """기상청 응답 → 계약서 weather. 우산·눈·하늘은 지금 시각부터 오늘 24시까지, 기온은 TMN/TMX."""
+    items = raw["response"]["body"]["items"]["item"]
+    day = d if any(i["fcstDate"] == d for i in items) else min(i["fcstDate"] for i in items)  # 샘플이 오래됐을 때
+    by = {}  # (category) -> {hour: value}
+    for i in items:
+        if i["fcstDate"] == day:
+            by.setdefault(i["category"], {})[int(i["fcstTime"][:2])] = i["fcstValue"]
+    now_h = int(time.strftime("%H")) if day == d else 0  # 샘플이 오래됐으면 하루 전체
+    hours = lambda c: {h: v for h, v in by.get(c, {}).items() if h >= now_h}
+    pop = {h: float(v) for h, v in hours("POP").items()}
+    pty = {h: int(float(v)) for h, v in hours("PTY").items()}
+    rainy = sorted(h for h in set(pop) | set(pty) if pop.get(h, 0) >= 60 or pty.get(h, 0) in (1, 4))
+    near = min(pty, key=lambda h: abs(h - now_h)) if pty else None
+    rain_now = near is not None and pty[near] in (1, 4)
+    maybe = any(30 <= p < 60 for p in pop.values())
+    tmn, tmx = by.get("TMN", {}), by.get("TMX", {})
+    temps = [float(v) for v in by.get("TMP", {}).values()]
+    sky = [int(float(v)) for v in hours("SKY").values()]
+    return {"umbrella": "yes" if rainy or rain_now else "maybe" if maybe else "no",
+            "rainFrom": rainy[0] if rainy else None, "rainNow": rain_now,
+            "snow": any(v in (2, 3) for v in pty.values()),
+            "tmin": round(float(next(iter(tmn.values()))) if tmn else min(temps)),
+            "tmax": round(float(next(iter(tmx.values()))) if tmx else max(temps)),
+            "sky": SKY_NAME.get(max(sky) if sky else 1, "cloudy")}
+
+
+def fetch_weather(d, region):
+    """기상청 단기예보 (data/sources.md). 발표분은 weather_base(): 오늘 0200, 02:10 전이면 어제 2300."""
+    base_date, base_time = weather_base()
+    raw = http_json("weather", "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst",
+                    serviceKey=os.environ["KMA_KEY"], pageNo=1, numOfRows=1000, dataType="JSON",
+                    base_date=base_date, base_time=base_time, nx=os.environ["NX"], ny=os.environ["NY"])
+    head = raw["response"]["header"]
+    if head.get("resultCode") != "00":
+        print(f"[today] weather resultCode={head.get('resultCode')} {head.get('resultMsg')} (base {base_date} {base_time})")
+        raise RuntimeError(head.get("resultMsg"))
+    return parse_weather(raw, d)
+
+
+def parse_air(raw, d):
+    row = raw["response"]["body"]["items"][0]
+    grades = [int(row[k]) for k in ("pm10Grade", "pm25Grade") if str(row.get(k) or "").isdigit()]
+    return {"grade": max(grades)}
+
+
+def fetch_air(d, region):
+    """에어코리아 측정소별 실시간 측정정보 (sources.md 에 주소 미기재 → 포털 표준 주소 사용)."""
+    raw = http_json("air", "http://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getMsrstnAcctoRltmMesureDnsty",
+                    serviceKey=os.environ["AIR_KEY"], returnType="json", numOfRows=1, pageNo=1,
+                    stationName=os.environ["AIR_STATION"], dataTerm="DAILY", ver="1.0")
+    head = raw["response"]["header"]
+    if head.get("resultCode") != "00":
+        print(f"[today] air resultCode={head.get('resultCode')} {head.get('resultMsg')}")
+        raise RuntimeError(head.get("resultMsg"))
+    return parse_air(raw, d)
+
+
+def parse_event(raw, d, region):
+    """오늘 진행 중 + 거주 자치구 우선 + 무료 우선 + 이름 30자 이하 → 1개 (docs/22)."""
+    rows = raw["culturalEventInfo"]["row"]
+    day = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+    ok = [r for r in rows if r["STRTDATE"][:10] <= day <= r["END_DATE"][:10] and len(r["TITLE"]) <= 30]
+    if not ok:
+        return None
+    r = min(ok, key=lambda r: (r.get("GUNAME") != region, r.get("IS_FREE") != "무료"))
+    return {"name": r["TITLE"], "place": r["PLACE"], "date": d, "free": r.get("IS_FREE") == "무료"}
+
+
+def fetch_event(d, region):
+    """서울 문화행사 (sources.md 는 1/5 이지만 '오늘+자치구' 고르려면 후보가 필요해 1/100)."""
+    raw = http_json("event", f"http://openapi.seoul.go.kr:8088/{os.environ['SEOUL_KEY']}/json/culturalEventInfo/1/100/")
+    res = raw.get("culturalEventInfo", {}).get("RESULT") or raw.get("RESULT") or {}
+    if res.get("CODE") != "INFO-000":
+        print(f"[today] event RESULT={res}")
+        raise RuntimeError(res.get("MESSAGE", "no culturalEventInfo"))
+    return parse_event(raw, d, region)
+
+
+def fetch_disease(d, region):
+    raise NotImplementedError("sources.md 에 감염병 요청 주소가 아직 없습니다")
+
+
+def fetch_welfare(d, region):
+    raise NotImplementedError("sources.md 에 복지서비스 요청 주소가 아직 없습니다")
+
+
+# 소스 이름 → (live 함수, 샘플 파일 → 값 변환 함수 또는 None)
+SOURCES = {"weather": (fetch_weather, lambda raw, d, r: parse_weather(raw, d)),
+           "air": (fetch_air, lambda raw, d, r: parse_air(raw, d)),
+           "event": (fetch_event, lambda raw, d, r: parse_event(raw, d, r)),
+           "disease": (fetch_disease, None),
+           "welfare": (fetch_welfare, None)}
+
+
+def fail_reason(e):
+    """로그에 요청 주소(=키)가 새지 않게 예외 종류와 HTTP 코드만 남깁니다."""
+    code = getattr(getattr(e, "response", None), "status_code", None)
+    return type(e).__name__ + (f" {code}" if code else "") + ("" if code or "http" in str(e) else f": {e}")
+
+
+def load_source(name, d, region):
+    """live → 실패하면 samples/<name>.json → 그것도 안 되면 STUB. (값, 'live'|'sample') 반환."""
+    fetch, parse = SOURCES[name]
+    try:
+        return fetch(d, region), "live"
+    except Exception as e:
+        print(f"[today] {name} live 실패 → 샘플 사용: {fail_reason(e)}")
+    try:
+        if parse is None:
+            raise FileNotFoundError("샘플 변환 미정의")
+        return parse(json.loads((SAMPLES / f"{name}.json").read_text(encoding="utf-8")), d, region), "sample"
+    except Exception as e:
+        print(f"[today] {name} 샘플도 실패 → STUB 사용: {fail_reason(e)}")
+        return stub_today(d)[name], "sample"
+
+
+def public_today(region):
+    """지역별 하루 1번 data/cache/날짜.json 에 저장하고 재사용. 단, live 로 받은 소스만 저장합니다.
+    실패해서 샘플/STUB 로 채운 소스는 저장하지 않아서 다음 요청 때 다시 시도합니다."""
+    d = time.strftime("%Y%m%d")
+    f = CACHE / f"{d}.json"
+    with cache_lock:
+        cache = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        live = cache.setdefault(region, {})
+        out, source, fresh = {}, {}, False
+        for name in SOURCES:
+            if name in live:
+                out[name], source[name] = live[name], "live"
+                continue
+            out[name], source[name] = load_source(name, d, region)
+            if source[name] == "live":
+                live[name], fresh = out[name], True
+        if fresh:
+            CACHE.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
+        return {"date": d, **out, "source": source}
+
+
 @app.get("/api/today")
 def today():
-    # TODO(③): 공공데이터 6개 실제 호출 + 지역별 하루 캐시 + 실패 시 data/samples/ 로 대체
-    d = time.strftime("%Y%m%d")
-    return jsonify({
-        "date": d,
-        "weather": {"umbrella": "yes", "rainFrom": 15, "rainNow": False, "snow": False, "tmin": -3, "tmax": 4, "sky": "cloudy"},
-        "air": {"grade": 2},
-        "event": {"name": "종로 어르신 노래교실", "place": "종로노인복지관", "date": d, "free": True},
-        "disease": None,
-        "welfare": [{"id": "w1", "name": "기초연금", "target": "만 65세 이상", "summary": "소득 기준에 맞으면 매달 연금 지급",
-                     "contact": "주민센터", "tags": ["money"]}],
-        "source": {"weather": "sample", "air": "sample", "event": "sample", "disease": "sample", "welfare": "sample"},
-    })
+    s = senior_or_none(load(), request.args.get("seniorId"))
+    if not s:
+        return err("senior", 404)
+    return jsonify(public_today(s["settings"].get("region") or "종로구"))
 
 
 @app.route("/api/settings", methods=["GET", "POST"])
@@ -267,15 +437,27 @@ def alerts():
 def check_absence(db, sid):
     """6장: 1일(24시간) 이상 마음거울 미사용이면 연결된 보호자 모두에게 알림."""
     s = db["seniors"][sid]
+    st = s["settings"]
     last, now = s.get("lastSeen"), now_ms(db)
-    if last is None or s["settings"].get("away"):
-        return
-    if now - last >= 24 * H and s.get("absenceAlerted") != last:
+    name = st["name"]
+    if last is not None and not st.get("away") and now - last >= 24 * H and s.get("absenceAlerted") != last:
         shown = time.strftime("%m월 %d일 %H시 %M분", time.localtime(last / 1000))
-        add_alert(db, sid, "absence", 2, f"{s['settings']['name']}이 하루 동안 마음거울을 쓰지 않으셨어요",
+        add_alert(db, sid, "absence", 2, f"{name}이 하루 동안 마음거울을 쓰지 않으셨어요",
                   f"마지막 확인: {shown}. 전화 한 통 드려 보세요.", "call")
         s["absenceAlerted"] = last
-    # TODO(③): 평소 첫 인사 시각 + 3시간 미감지 → level 1 알림 (하루 1번)
+
+    # 평소 첫 인사 시각 + 3시간이 지났는데 오늘 아직 안 보였으면 level 1 (하루 1번)
+    today = time.strftime("%Y%m%d", time.localtime(now / 1000))
+    if s.get("firstMissDay") == today:
+        return
+    if last is not None and time.strftime("%Y%m%d", time.localtime(last / 1000)) == today:
+        return
+    hh, mm = map(int, st.get("usualFirstSeen", "06:40").split(":"))
+    expected = time.mktime(time.strptime(f"{today} {hh:02d}:{mm:02d}", "%Y%m%d %H:%M"))
+    if now / 1000 < expected + 3 * 3600:
+        return
+    add_alert(db, sid, "absence", 1, f"{name}이 아직 마음거울 앞에 오지 않으셨어요")
+    s["firstMissDay"] = today
 
 
 # ---- LLM · 크레딧 · 시연 -----------------------------------------------------
