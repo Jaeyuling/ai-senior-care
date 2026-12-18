@@ -48,7 +48,7 @@ export function weatherLines(today) {
   const when = hourPhrase(w.rainFrom);
 
   const rain = rainNow || umbrella === "yes";
-  const maybeRain = !rain && umbrella === "maybe";
+  const maybeRain = false;   // 강수확률 60% 미만("maybe")이면 비 얘기 금지
 
   // 우선순위 순서대로 후보를 모은 뒤 앞에서 최대 2개만 씁니다.
   const candidates = [];
@@ -62,8 +62,8 @@ export function weatherLines(today) {
     candidates.push({ icon: "umbrella", text: `오늘 ${start}비가 온대요. 나가실 때 우산 꼭 챙기세요.` });
   // 3. 비 올 수도 있음
   } else if (maybeRain) {
-    const start = when ? `${when}쯤 ` : "오후에 ";
-    candidates.push({ icon: "umbrella-small", text: `${start}비가 올 수도 있어요. 작은 우산 하나 챙기시면 좋겠어요.` });
+    const start = when ? `${when}쯤 ` : "오늘 ";   // 시각을 모르면 지어내지 않음
+    candidates.push({ icon: "umbrella-small", text: `${start}비가 올 수도 있대요. 작은 우산 하나 챙기시면 좋겠어요.` });
   }
 
   // 4. 눈
@@ -71,12 +71,16 @@ export function weatherLines(today) {
     candidates.push({ icon: "snow", text: "눈이 온대요. 길이 미끄러우니 굽 낮은 신발 신고 천천히 다니세요." });
   }
 
-  // 5. 추위 · 더위
-  if (tmin !== null && tmin <= -5) {
-    candidates.push({ icon: "cold", text: "오늘 많이 추워요. 따뜻하게 입으세요." });
-  }
-  if (tmax !== null && tmax >= 33) {
-    candidates.push({ icon: "hot", text: "오늘 많이 더워요. 물 자주 드세요." });
+  // 5. 실제 기온 (숫자를 그대로 말해서 정확하게) + 추위·더위 조언
+  const deg = v => (v < 0 ? `영하 ${-v}도` : `${v}도`);
+  const SKY = { clear: "하늘은 맑고", cloudy: "구름이 좀 있고", overcast: "하늘은 흐리고" };
+  if (tmin !== null || tmax !== null) {
+    const skyPart = !rain && !snow && !maybeRain && SKY[sky] ? SKY[sky] + " " : "";
+    const range = tmin !== null && tmax !== null ? `${deg(tmin)}에서 ${deg(tmax)} 사이예요` : `${deg(tmin ?? tmax)} 정도예요`;
+    let tip = "";
+    if (tmin !== null && tmin <= -5) tip = " 많이 추우니까 따뜻하게 입으세요.";
+    else if (tmax !== null && tmax >= 33) tip = " 많이 더우니까 물 자주 드세요.";
+    candidates.push({ icon: tmin !== null && tmin <= -5 ? "cold" : tmax !== null && tmax >= 33 ? "hot" : (sky === "clear" ? "sun" : "cloud"), text: `오늘 ${skyPart}기온은 ${range}.${tip}` });
   }
 
   // 6. 미세먼지 나쁨 이상 (1 좋음 · 2 보통 · 3 나쁨 · 4 매우나쁨)

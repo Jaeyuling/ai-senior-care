@@ -8,6 +8,7 @@
 실행: python server.py → http://localhost:5000
 """
 import json, os, random, time, threading
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from flask import Flask, jsonify, request, send_from_directory
 from dotenv import load_dotenv
@@ -165,7 +166,7 @@ def http_json(name, url, **params):
     """GET → JSON. 실패하면 소스 이름·HTTP 상태·응답 앞 200자를 서버 터미널에 찍고 예외를 다시 던집니다.
     (요청 주소는 키가 들어 있어 찍지 않습니다. 서비스 키는 params 로 넘기면 requests 가 인코딩합니다 = Decoding 키 전제.)"""
     import requests
-    r = requests.get(url, params=params, timeout=5)
+    r = requests.get(url, params=params or None, timeout=5)
     try:
         r.raise_for_status()
         return r.json()
@@ -174,12 +175,24 @@ def http_json(name, url, **params):
         raise
 
 
+KST = timezone(timedelta(hours=9))
+
+
+def kst_now():
+    """서버 PC 시간대와 상관없이 한국시간."""
+    return datetime.now(KST)
+
+
 def weather_base(now=None):
-    """기상청 단기예보 발표분: 오늘 02시(02:10 이후 조회 가능). 02:10 이전이면 어제 23시 발표분 → (YYYYMMDD, HHMM)."""
-    t = time.localtime(now or time.time())
-    if t.tm_hour * 60 + t.tm_min >= 2 * 60 + 10:
-        return time.strftime("%Y%m%d", t), "0200"
-    return time.strftime("%Y%m%d", time.localtime((now or time.time()) - 86400)), "2300"
+    """한국시간 기준 가장 최근 발표시각(02,05,08,11,14,17,20,23시, 발표 10분 후부터) → (YYYYMMDD, HHMM)."""
+    t = now or kst_now()
+    for back in range(0, 2):
+        day = t - timedelta(days=back)
+        for h in (23, 20, 17, 14, 11, 8, 5, 2):
+            if back == 0 and t < day.replace(hour=h, minute=10, second=0, microsecond=0):
+                continue
+            return day.strftime("%Y%m%d"), f"{h:02d}00"
+    return (t - timedelta(days=1)).strftime("%Y%m%d"), "2300"
 
 
 def parse_weather(raw, d):
@@ -190,7 +203,7 @@ def parse_weather(raw, d):
     for i in items:
         if i["fcstDate"] == day:
             by.setdefault(i["category"], {})[int(i["fcstTime"][:2])] = i["fcstValue"]
-    now_h = int(time.strftime("%H")) if day == d else 0  # 샘플이 오래됐으면 하루 전체
+    now_h = kst_now().hour if day == d else 0  # 샘플이 오래됐으면 하루 전체
     hours = lambda c: {h: v for h, v in by.get(c, {}).items() if h >= now_h}
     pop = {h: float(v) for h, v in hours("POP").items()}
     pty = {h: int(float(v)) for h, v in hours("PTY").items()}
@@ -210,16 +223,23 @@ def parse_weather(raw, d):
 
 
 def fetch_weather(d, region):
-    """기상청 단기예보 (data/sources.md). 발표분은 weather_base(): 오늘 0200, 02:10 전이면 어제 2300."""
+    """기상청 단기예보 (data/sources.md). 키는 이미 인코딩된 값이면 그대로, 아니면 한 번만 인코딩해 URL 에 직접 넣습니다."""
+    from urllib.parse import quote
     base_date, base_time = weather_base()
-    raw = http_json("weather", "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst",
-                    serviceKey=os.environ["KMA_KEY"], pageNo=1, numOfRows=1000, dataType="JSON",
-                    base_date=base_date, base_time=base_time, nx=os.environ["NX"], ny=os.environ["NY"])
+    key = os.environ["KMA_KEY"].strip()
+    k = key if "%" in key else quote(key, safe="")
+    url = ("https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
+           f"?serviceKey={k}&pageNo=1&numOfRows=1000&dataType=JSON&base_date={base_date}&base_time={base_time}"
+           f"&nx={os.environ['NX']}&ny={os.environ['NY']}")
+    print("[weather] 요청:", url.replace(k, key[:4] + "****"))
+    raw = http_json("weather", url)
     head = raw["response"]["header"]
+    print(f"[weather] resultCode={head.get('resultCode')} resultMsg={head.get('resultMsg')} (base {base_date} {base_time})")
     if head.get("resultCode") != "00":
-        print(f"[today] weather resultCode={head.get('resultCode')} {head.get('resultMsg')} (base {base_date} {base_time})")
-        raise RuntimeError(head.get("resultMsg"))
-    return parse_weather(raw, d)
+        raise RuntimeError(f"resultCode {head.get('resultCode')} {head.get('resultMsg')}")
+    w = parse_weather(raw, d)
+    w["source"] = "live"
+    return w
 
 
 def parse_air(raw, d):
@@ -290,23 +310,31 @@ def load_source(name, d, region):
         return fetch(d, region), "live"
     except Exception as e:
         print(f"[today] {name} live 실패 → 샘플 사용: {fail_reason(e)}")
+        if name == "weather":
+            print(f"[weather] 샘플 사용: {fail_reason(e)}")
     try:
         if parse is None:
             raise FileNotFoundError("샘플 변환 미정의")
-        return parse(json.loads((SAMPLES / f"{name}.json").read_text(encoding="utf-8")), d, region), "sample"
+        v = parse(json.loads((SAMPLES / f"{name}.json").read_text(encoding="utf-8")), d, region)
     except Exception as e:
         print(f"[today] {name} 샘플도 실패 → STUB 사용: {fail_reason(e)}")
-        return stub_today(d)[name], "sample"
+        v = stub_today(d)[name]
+    if name == "weather":  # 샘플 비 정보로 "비 온다"고 말하지 않게 비움
+        v = {**v, "umbrella": "no", "rainFrom": None, "rainNow": False, "snow": False, "source": "sample"}
+    return v, "sample"
 
 
-def public_today(region):
+def public_today(region, refresh=False):
     """지역별 하루 1번 data/cache/날짜.json 에 저장하고 재사용. 단, live 로 받은 소스만 저장합니다.
-    실패해서 샘플/STUB 로 채운 소스는 저장하지 않아서 다음 요청 때 다시 시도합니다."""
-    d = time.strftime("%Y%m%d")
+    날씨는 저장 3시간 지나면 다시 받고, refresh=True 면 캐시를 무시합니다."""
+    d = kst_now().strftime("%Y%m%d")
     f = CACHE / f"{d}.json"
     with cache_lock:
-        cache = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        cache = json.loads(f.read_text(encoding="utf-8")) if f.exists() and not refresh else {}
         live = cache.setdefault(region, {})
+        ts = live.get("_weather_at", 0)
+        if "weather" in live and (time.time() - ts > 3 * 3600 or live["weather"].get("source") != "live"):
+            del live["weather"]
         out, source, fresh = {}, {}, False
         for name in SOURCES:
             if name in live:
@@ -315,6 +343,8 @@ def public_today(region):
             out[name], source[name] = load_source(name, d, region)
             if source[name] == "live":
                 live[name], fresh = out[name], True
+                if name == "weather":
+                    live["_weather_at"] = time.time()
         if fresh:
             CACHE.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -326,7 +356,7 @@ def today():
     s = senior_or_none(load(), request.args.get("seniorId"))
     if not s:
         return err("senior", 404)
-    return jsonify(public_today(s["settings"].get("region") or "종로구"))
+    return jsonify(public_today(s["settings"].get("region") or "종로구", request.args.get("refresh") == "1"))
 
 
 @app.route("/api/settings", methods=["GET", "POST"])

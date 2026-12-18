@@ -116,6 +116,7 @@ body {
 /* ---- 자막 · 한마디 · 메시지 ---- */
 #subtitle {
   min-height: 120px;
+  max-height: 2.7em;
   display: flex;
   align-items: center;
   justify-content: center;

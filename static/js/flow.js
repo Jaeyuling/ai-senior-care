@@ -116,7 +116,9 @@ async function daily(type) {
 
 // 질문 1번 = 말하기 + 듣기. 무응답 1회 재질문, "다시" 반복, "그만" 종료, 일상 키워드·응급 처리.
 // → { text, c } | { btn } | { text: null }(끝내 무응답)
-async function turn(q, st) {
+// chat=true(M 대화 중): 짧은 명령("다시", "그만")만 키워드로 처리하고, 나머지 말은 전부 LLM 에 넘긴다.
+// ("잠을 못 잤어" 가 SLEEP 으로, "아파" 가 응급 후 같은 질문 반복으로 빠지던 문제 방지)
+async function turn(q, st, chat = false) {
   let text = q, silent = 0;
   for (let n = 0; n < 5; n++) {
     await say(text);
@@ -124,10 +126,16 @@ async function turn(q, st) {
     if (h.btn) return h;
     if (!h.text) { if (silent++ >= 1) { if (ctxData) ctxData.noResponse++; return { text: null }; } text = P.reask.again; continue; }
     const c = classify(h.text, st);
-    if (c.type === "REPEAT") { text = q; continue; }
-    if (c.type === "STOP") { await say(P.daily.stop); throw ABORT; }
-    if (c.type === "EMERGENCY") { await doEmergency(); text = q; continue; }
-    if (DAILY[c.type]) { await daily(c.type); text = q; continue; }
+    const short = h.text.replace(/\s/g, "").length <= 8;
+    if (c.type === "REPEAT" && (!chat || short)) { text = q; continue; }
+    if (c.type === "STOP" && (!chat || short)) { await say(P.daily.stop); throw ABORT; }
+    if (c.type === "EMERGENCY") {
+      await doEmergency();
+      if (!chat) { text = q; continue; }
+      if (ctxData) ctxData.emergencyDone = true;          // 대화 중이면 응급 확인 후 그 말에 이어서 대화
+    } else if (chat) {
+      if (c.type === "SECRET") { store.saveLocal({ secret: true }); if (ctxData) ctxData.secret = true; }
+    } else if (DAILY[c.type]) { await daily(c.type); text = q; continue; }
     if (ctxData && c.type !== "SECRET" && !(ctxData.secret)) ctxData.utterances.push(h.text);
     markTurn(h.text);
     return { text: h.text, c };
@@ -155,43 +163,96 @@ function buildCtx(n, todo, message) {
   };
 }
 
-function applyM(m, todo) {
+// M 의 did·med 는 참고만 (로그). todo 제거와 약 기록은 아래 코드 판정(날씨 정규식, 약 질문, classify)으로만 한다.
+function applyM(m) {
   if (m.m !== null) { ctxData.mood = m.m; ctxData.moodSource = "llm"; }
-  if (m.med) {
-    ctxData.med = m.med;
-    if (m.med === "Y") store.saveLocal({ med: { ...store.local().med, morning: "Y" } });
-    drop(todo, "med");
-  }
-  for (const k of m.did) drop(todo, k);
+  console.log("[flow] M 참고값 (적용 안 함) did=", m.did, "med=", m.med);
   ctxData.risk = Math.max(ctxData.risk, m.risk);
 }
 
-// 고정 인사 → (어르신 말 → ask("M") → 마음이 말) 최대 MAX_TURNS 턴. history 는 최근 6개만 전달.
+const MED_Q_RE = /[?？]|셨어요|셨나요|으셨/;
+const same = (a, b) => { const x = String(a).trim(), y = String(b).trim(); return x === y || x.slice(0, 15) === y.slice(0, 15); };
+const markMed = (todo, v) => {
+  ctxData.med = v; drop(todo, "med");
+  if (v === "Y") store.saveLocal({ med: { ...store.local().med, morning: "Y" } });
+};
+// 약을 물었는가: 약 이름이 있거나 "약 + 드셨/챙기/먹" (약속·약간 같은 말은 제외)
+const asksMed = t => (vars.약이름 && vars.약이름 !== "약" && t.includes(vars.약이름)) || /약\s*(을|은|는)?\s*(드셨|챙기|드실|먹)/.test(t);
+// LLM 이 실패하거나 같은 말을 반복할 때 쓰는 중립 문장 (슬픈 얘기에 "다행이에요" 가 나오지 않게)
+const CHAT_FALLBACK = ["그러셨구나. 조금만 더 얘기해 주실래요?", "네, 듣고 있어요. 천천히 말씀해 주세요.", "그 얘기 조금 더 들려주세요."];
+const fallbackLine = prev => CHAT_FALLBACK.find(s => !prev.some(p => same(p, s))) || CHAT_FALLBACK[0];
+
+// 대화 순서 (필수 일은 코드가 보장)
+//  ① 첫 인사 = 고정 인사 + 오늘 날씨 문장(weatherLines 그대로) + 보호자 메시지  → 날씨는 무조건 정확히 한 번
+//  ② 첫 대답 → ask("M") 이 반응 + 약 질문. 약 질문이 빠졌으면 코드가 "{약} 드셨어요?" 를 붙임
+//  ③ 다음 대답은 rules.classify(MED) 로 판정. 애매하면 한 번 더 물음
+//  ④ 그 뒤 자유 대화 (최대 MAX_TURNS). LLM 실패는 1번 재시도 → 중립 문장으로 계속
 async function converse(todo) {
   const hist = [];
-  let message = null;
-  if (inbox.length) {
-    message = inbox.splice(0).map(m => `${m.from}: ${m.text}`).join(" / ");
-    $("message").textContent = message;
-  }
+  const msgs = inbox.splice(0);
+  const message = msgs.length ? msgs.map(m => `${m.from}: ${m.text}`).join(" / ") : null;
+  if (message) $("message").textContent = message;
+
   let line = fill(pick(nowHour() < 11 ? P.greet.morning : P.greet.afternoon), vars);
+  if (todo.includes("weather") && (wx.lines || []).length) { line += " " + wx.lines.join(" "); drop(todo, "weather"); console.log("[flow] 날씨: 첫 인사에 포함"); }
+  for (const m of msgs) line += ` 그리고 ${m.from} 님이 "${m.text}" 하고 메시지 보내셨어요.`;
   hist.push({ who: "me", text: line });
+  console.log("[flow] 대화 시작 todo=", [...todo]);
+
+  const askM = async (n, avoid) => {
+    const ctx = buildCtx(n, todo, message);
+    ctx.weatherTold = true;
+    ctx.urgent = todo.includes("med");
+    if (avoid) ctx.avoid = avoid;
+    console.log("[flow] history", hist.length);
+    return (await ask("M", { history: hist.slice(-6), ctx })) || (await ask("M", { history: hist.slice(-6), ctx }));   // 실패 시 1번 재시도
+  };
+  let medTries = 0, awaitMed = false, fails = 0;
+
   for (let n = 1; n <= MAX_TURNS; n++) {
-    const r = await turn(line, "MOOD");                  // line 을 말하고 어르신 말을 듣는다 (그만·반복·일상 키워드·응급 처리 포함)
+    const r = await turn(line, "MOOD", true);
     let said;
-    if (r.btn === "med") { said = "(복용 완료 버튼을 눌렀어요)"; ctxData.med = "Y"; drop(todo, "med"); }
+    if (r.btn === "med") { said = "(복용 완료 버튼을 눌렀어요)"; markMed(todo, "Y"); console.log("[flow] 약: 버튼으로 복용 기록"); }
     else if (r.btn === "ok") said = "괜찮아요";
     else if (r.text) said = r.text;
-    else return;                                          // 끝내 무응답 → 대화 중단
+    else { console.log("[flow] 무응답으로 대화 중단"); return; }
+
+    if (awaitMed && r.text && todo.includes("med")) {
+      const t = classify(r.text, "MED").type;
+      console.log("[flow] 약 답 판정", t, "←", r.text);
+      if (t === "MED_YES") markMed(todo, "Y"); else if (t === "MED_NO") markMed(todo, "N");
+    }
+    awaitMed = false;
     hist.push({ who: "user", text: said });
-    const m = await ask("M", { history: hist.slice(-6), ctx: buildCtx(n, todo, message) });
-    message = null;                                       // 보호자 메시지는 첫 호출에만
-    if (!m) { await say(P.fail.llm); return; }            // LLM 실패 → 고정 문장
-    ctxData.turns = n; applyM(m, todo);
-    hist.push({ who: "me", text: m.r });
-    if (m.risk >= 3) { ctxData.emergency = true; await say(m.r); await doEmergency(); return; }
-    if (n === MAX_TURNS || (m.end === 1 && !todo.length)) { await say(m.r); return; }
-    line = m.r;                                           // 다음 턴에서 말하고 듣는다
+
+    const prev = hist.filter(h => h.who === "me").slice(-2).map(h => h.text);
+    let m = await askM(n, null);
+    if (m && prev.some(p => same(p, m.r))) {
+      console.log("[flow] 반복 감지 → avoid 로 재질문");
+      const m2 = await askM(n, prev);
+      m = m2 && !prev.some(p => same(p, m2.r)) ? m2 : { ...m, r: fallbackLine(prev), end: 0 };
+    }
+    if (!m) {
+      fails++;
+      console.log("[flow] M 실패", fails, "→ 중립 문장");
+      if (fails >= 2) { await say(P.fail.llm); return; }
+      m = { r: fallbackLine(prev), m: null, med: null, did: [], end: 0, risk: 0 };
+    } else fails = 0;
+    console.log("[flow] M 응답", n, "r=", m.r);
+    ctxData.turns = n; applyM(m);
+    let text = m.r;
+
+    // 약 보장: 아직 확인 전이면 이번 말에 약 질문이 있어야 함. 없으면 코드가 붙임 (최대 2번)
+    if (todo.includes("med") && medTries < 2) {
+      if (!asksMed(text)) { text += ` ${vars.약이름} 드셨어요?`; console.log("[flow] 약: 질문 덧붙임"); }
+      medTries++; awaitMed = true;
+    }
+    console.log("[flow] todo 남음", [...todo]);
+
+    hist.push({ who: "me", text });
+    if (m.risk >= 3 && !ctxData.emergencyDone) { ctxData.emergency = true; await say(text); await doEmergency(); return; }
+    if (n === MAX_TURNS || (m.end === 1 && !todo.length)) { await say(text); return; }
+    line = text;
   }
 }
 
@@ -214,14 +275,14 @@ async function morning() {
   ctxData = { med: null, mood: null, moodSource: null, concerns: "", noResponse: 0, utterances: [], secret: !!store.local().secret, phrase: null, turns: 0, risk: 0, emergency: false };
   const set = await store.getSettings();
   vars = { 호칭: set?.name || "어르신", 약이름: set?.meds?.[0]?.name || "약", 보호자: set?.guardianName || "가족" };
-  try { todayData = await store.getToday(); wx = weatherLines(todayData); } catch { /* 이전 값 유지 */ }
+  try { todayData = await store.getToday(); wx = weatherLines(todayData); console.log("[flow] 날씨 출처", todayData?.weather?.source, "비?", todayData?.weather?.umbrella); } catch { /* 이전 값 유지 */ }
   $("weatherIcon").dataset.icon = wx.icon || "sun";
 
   try {
     // GREET: 알림음 → 고정 인사 한 줄. 이후 대화는 처음부터 끝까지 ask("M") (A·B 는 부르지 않음)
     setState("GREET"); await chime();
     const todo = ["weather"];                              // 안전장치: 끝나기 전에 꼭 해야 할 일
-    const doneMed = store.local().med?.morning;
+    const doneMed = forceDay() ? null : store.local().med?.morning;   // ?day=1 테스트 중에는 매번 약을 다시 물음
     if (doneMed) ctxData.med = doneMed; else todo.push("med");
 
     setState("MOOD");

@@ -17,8 +17,10 @@ let speakToken = 0;
 
 function pickVoice() {
   if (!("speechSynthesis" in window)) return;
-  const list = speechSynthesis.getVoices();
-  voice = list.find(v => v.lang === LANG) || list.find(v => v.lang && v.lang.replace("_", "-").startsWith("ko")) || null;
+  const ko = speechSynthesis.getVoices().filter(v => (v.lang || "").replace("_", "-").toLowerCase().startsWith("ko"));
+  // 자연스러운 목소리 우선: 크롬 "Google 한국의" → 엣지 Natural(Online) → 그 외 한국어
+  voice = ko.find(v => /google/i.test(v.name)) || ko.find(v => /natural|online/i.test(v.name)) || ko.find(v => /sunhi|heami/i.test(v.name)) || ko[0] || null;
+  if (voice) console.log("[tts] 목소리:", voice.name);
 }
 
 // 함정 #3: 목소리 목록은 늦게 로드됨
@@ -49,10 +51,21 @@ export async function initSpeech() {
   return ok;
 }
 
-// 함정 #4: 문장 단위로 쪼개기
-function splitSentences(text) {
-  const parts = String(text).match(/[^.!?。！？\n]+[.!?。！？]*/g) || [];
-  return parts.map(s => s.trim()).filter(Boolean);
+// 함정 #4: 크롬은 긴 발화를 중간에 끊으므로 120자 넘을 때만 문장 경계에서 나누고, 나눈 조각은 틈 없이 이어 읽는다.
+// (예전처럼 문장마다 따로 읽으면 사이사이 끊겨서 기계처럼 들림)
+function chunks(text) {
+  const parts = String(text).match(/[^.!?。！？\n]+[.!?。！？]*/g) || [String(text)];
+  const out = []; let cur = "";
+  for (const p of parts.map(s => s.trim()).filter(Boolean)) {
+    if (cur && (cur + " " + p).length > 120) { out.push(cur); cur = p; } else cur = cur ? cur + " " + p : p;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+// 읽기 전 정리: 이모지·괄호·따옴표·물결 제거, 느낌표는 마침표로 (억양이 튀지 않게)
+function forVoice(t) {
+  return String(t).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").replace(/[()\[\]"'“”‘’]/g, "")
+    .replace(/~+/g, "").replace(/!+/g, ".").replace(/\s+/g, " ").trim();
 }
 
 function setSubtitle(t) {
@@ -60,16 +73,36 @@ function setSubtitle(t) {
   if (el) el.textContent = t;
 }
 
+// 자막 박스(최대 2줄)에 딱 들어가는 "장"으로 나눈다: 문장 단위로 채우고, 한 문장이 넘치면 단어 단위로 쪼갠다.
+function paginate(text) {
+  const el = document.getElementById("subtitle");
+  const clean = String(text).replace(/\s+/g, " ").trim();
+  if (!el) return [clean];
+  const fits = t => { el.textContent = t; return el.scrollHeight <= el.clientHeight + 1; };
+  const pages = []; let cur = "";
+  const flush = () => { if (cur) pages.push(cur); cur = ""; };
+  for (const sent of clean.split(/(?<=[.?!。！？])\s+/).filter(Boolean)) {
+    if (cur && fits(cur + " " + sent)) { cur += " " + sent; continue; }
+    flush();
+    if (fits(sent)) { cur = sent; continue; }
+    for (const w of sent.split(" ")) {          // 한 문장이 박스보다 길면 단어 단위로
+      if (!cur || fits(cur + " " + w)) cur = cur ? cur + " " + w : w;
+      else { flush(); cur = w; }
+    }
+  }
+  flush();
+  return pages.length ? pages : [clean];
+}
+
 function speakOne(sentence, rate) {
   return new Promise(resolve => {
-    setSubtitle(sentence);
     if (!("speechSynthesis" in window)) {
       console.log("[마음이]", sentence);
       setTimeout(resolve, 400 + sentence.length * 40);
       return;
     }
-    const u = new SpeechSynthesisUtterance(sentence);
-    u.lang = LANG; u.rate = rate;
+    const u = new SpeechSynthesisUtterance(forVoice(sentence));
+    u.lang = LANG; u.rate = rate; u.pitch = 1.05;
     if (voice) u.voice = voice;
     let done = false;
     const finish = () => { if (!done) { done = true; clearTimeout(guard); resolve(); } };
@@ -83,7 +116,7 @@ function speakOne(sentence, rate) {
 export async function speak(text, opts = {}) {
   text = String(text ?? "").trim();
   if (!text) return;
-  const rate = opts.rate ?? 0.85;
+  const rate = opts.rate ?? 0.95;
   const prev = ttsDone;
   const myToken = speakToken;
   const run = (async () => {
@@ -94,9 +127,12 @@ export async function speak(text, opts = {}) {
     try { recog && recog.abort(); } catch (e) {}
     speaking = true;
     emit("speak:start", { text });
-    for (const s of splitSentences(text)) {
+    const pages = paginate(text);          // 화면 크기는 speak 때마다 새로 계산
+    console.log("[tts] 자막 장 수", pages.length);
+    for (const p of pages) {               // 장마다: 자막 띄우고 → 읽고 → 틈 없이 다음 장 (마지막 장은 그대로 남김)
       if (myToken !== speakToken) break;
-      await speakOne(s, rate);
+      setSubtitle(p);
+      await speakOne(p, rate);
     }
     speaking = false;
     lastEnd = Date.now();
