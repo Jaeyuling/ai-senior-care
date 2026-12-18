@@ -40,6 +40,7 @@ export function emit(name, data)  // 발행
 | `fall` | vision ② / demo ④ | `{ts}` | flow ① → risk ② |
 | `speak:start` / `speak:end` | speech ① | `{text}` | 화면 자막, vision(말하는 중 표정 무시) |
 | `tokens` | llm ② | `{in, out, calls}` (누적) | 화면 토큰 카운터 |
+| `thinking` | llm.js ② | `true` \| `false` | LLM 응답 대기 중. true 동안 llm.js 가 `#subtitle` 에 '…' 를 깜빡이고, 답이 오면 false 와 함께 '…' 일 때만 지움 |
 | `demo` | demo ④ | `{key, value}` (아래 7장) | flow ①, vision ②, weather ③ |
 
 ```js
@@ -125,6 +126,7 @@ export async function ask(kind, input)  // → 아래 출력 객체 | null (실�
 export function tokens()                // → { in: 0, out: 0, calls: 0 }
 export function isDisabled()            // 402 받은 뒤 true
 ```
+맞장구 소리는 2.5초 넘게 걸릴 때만 '잠깐만요~' 한 번 (phrases.js 의 aizuchi 는 더 이상 쓰지 않음).
 | kind | input (flow가 넘김) | 출력 |
 |---|---|---|
 | `"A"` | `{ face: "dark", change: -15, trendDown: true, answer: "그냥 그래 잠을 못 잤어" }` | `{ r: "...", m: 3, x: 1, c: "s" }` |
