@@ -73,19 +73,35 @@ const isStr = x => typeof x === "string";
 const CHECK = {
   A: o => isStr(o.r) && isInt(o.m, 0, 9) && isInt(o.x, 0, 1) && isStr(o.c),
   B: o => isStr(o.r) && isInt(o.m, 0, 9) && isInt(o.k, 0, 3) && isInt(o.e, 0, 1),
-  M: o => isStr(o.r) && (o.m === null || isInt(o.m, 0, 9)) && (o.med === null || o.med === "Y" || o.med === "N")
-    && isInt(o.end, 0, 1) && isInt(o.risk, 0, 3) && Array.isArray(o.did) && o.did.every(d => d === "weather" || d === "med"),
+  M: o => isStr(o.r) && o.r.trim() !== "",   // 나머지는 NORMALIZE.M 이 보정
   C: o => isStr(o.h) && isStr(o.s) && isStr(o.t),
 };
 const KEYS = { A: ["r", "m", "x", "c"], B: ["r", "m", "k", "e"], C: ["h", "s", "t"], M: ["r", "m", "med", "did", "end", "risk"] };
 
+const num = x => { const n = Number(x); return x === null || x === "" || x === undefined || !Number.isFinite(n) ? null : n; };
+const NORMALIZE = {
+  M: o => {
+    const m = num(o.m), risk = num(o.risk);
+    return {
+      r: o.r.trim(),
+      m: m === null ? null : Math.min(9, Math.max(0, Math.round(m))),
+      med: o.med === "Y" || o.med === "N" ? o.med : null,
+      did: Array.isArray(o.did) ? o.did : [],
+      end: Number(o.end) === 1 ? 1 : 0,
+      risk: risk === null ? 0 : Math.min(3, Math.max(0, Math.round(risk))),
+    };
+  },
+};
+
+// 코드 펜스·앞뒤 글자가 있어도 첫 { ~ 마지막 } 만 잘라 파싱
 function parse(text) {
-  let o = null;
-  try { o = JSON.parse(text); } catch (e) {
-    const m = String(text).match(/\{[\s\S]*\}/);
-    if (m) { try { o = JSON.parse(m[0]); } catch (e2) { /* 아래에서 null */ } }
-  }
-  return o && typeof o === "object" ? o : null;
+  const str = String(text ?? "");
+  const i = str.indexOf("{"), j = str.lastIndexOf("}");
+  if (i < 0 || j <= i) return null;
+  try {
+    const o = JSON.parse(str.slice(i, j + 1));
+    return o && typeof o === "object" ? o : null;
+  } catch (e) { return null; }
 }
 
 async function call(kind, input) {
@@ -98,14 +114,17 @@ async function call(kind, input) {
     });
     const d = await res.json();
     if (d.code === 402) disabled = true;
-    if (d.error) return null;
+    if (d.error) { console.warn(`[llm ${kind}] 서버 오류:`, d.error, d.code); return null; }
     if (d.usage) { t.in += d.usage.in || 0; t.out += d.usage.out || 0; }
     t.calls++;
     emit("tokens", { ...t });
     const o = parse(d.text);
-    if (!o || !CHECK[kind](o)) return null;
+    if (!o) { console.warn(`[llm ${kind}] JSON 파싱 실패. 원문:`, d.text); return null; }
+    if (!CHECK[kind](o)) { console.warn(`[llm ${kind}] 필수 값 검사 실패. 원문:`, d.text); return null; }
+    if (NORMALIZE[kind]) return NORMALIZE[kind](o);
     return Object.fromEntries(KEYS[kind].map(k => [k, o[k]]));
   } catch (e) {
+    console.warn(`[llm ${kind}] 요청 실패(네트워크/8초 초과/응답 형식):`, e);
     return null;   // 네트워크 오류·8초 초과(abort)·JSON 오류
   } finally {
     clearTimeout(timer);
