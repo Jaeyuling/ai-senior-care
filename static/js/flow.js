@@ -199,8 +199,12 @@ async function converse(todo) {
   hist.push({ who: "me", text: line });
   console.log("[flow] 대화 시작 todo=", [...todo]);
 
+  let memory = [];
+  try { memory = (await store.memory()).map(m => m.text); } catch { /* 기억 없이 진행 */ }
+  console.log("[flow] 기억", memory.length);
   const askM = async (n, avoid) => {
     const ctx = buildCtx(n, todo, message);
+    ctx.memory = memory;
     ctx.weatherTold = true;
     ctx.urgent = todo.includes("med");
     if (avoid) ctx.avoid = avoid;

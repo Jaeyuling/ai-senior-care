@@ -10,7 +10,8 @@
 import json, os, random, time, threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from flask import Flask, jsonify, request, send_from_directory
+import hashlib
+from flask import Flask, Response, jsonify, request, send_from_directory
 from dotenv import load_dotenv
 
 load_dotenv(override=True)   # .env 가 시스템 환경변수보다 항상 우선
@@ -33,6 +34,9 @@ def new_senior(name, code):
             "records": [], "messages": []}
 
 
+YESTERDAY_REPORT = {"h": "수면·무릎 통증", "s": "잠을 잘 못 주무셨고 무릎이 아프다고 하심", "t": "무릎은 좀 어떠신지 안부 전화를 드려 보세요."}
+
+
 def seed():
     now = int(time.time() * 1000)
     s2 = new_senior("영수 님", "222222")
@@ -43,7 +47,8 @@ def seed():
                               "med": {"name": "당뇨약", "status": "Y" if d % 5 else "N"}, "mood": max(2, 8 - (14 - d) // 2),
                               "moodSource": "rule", "face": {"avg": 55, "min": 40, "max": 70}, "concerns": "",
                               "extended": False, "turns": 0, "activities": [], "risk": 0, "welfare": None,
-                              "noResponse": 0, "secret": False, "phrase": "g1", "utterances": [], "report": None,
+                              "noResponse": 0, "secret": False, "phrase": "g1", "utterances": [],
+                              "report": YESTERDAY_REPORT if d == 1 else None,
                               "tokens": {"in": 0, "out": 0}})
     return {"seniors": {"s1": new_senior("순자 님", "111111"), "s2": s2},
             "guardians": {"g1": {"name": "민지", "seniorIds": ["s1", "s2"]}},
@@ -424,6 +429,16 @@ def history():
     return jsonify({"records": [r for r in s["records"] if r.get("ts", 0) >= cut]})
 
 
+@app.get("/api/memory")
+def memory():
+    """마음이가 지난 대화를 기억하게: 최근 리포트(h, s) 최대 3개를 날짜와 함께 (text 60자 이내)."""
+    s = senior_or_none(load(), request.args.get("seniorId"))
+    if not s:
+        return err("senior", 404)
+    recs = sorted((r for r in s["records"] if r.get("report")), key=lambda r: r.get("ts", 0), reverse=True)[:3]
+    return jsonify({"items": [{"date": r.get("date"), "text": f"{r['report'].get('h', '')} {r['report'].get('s', '')}".strip()[:60]} for r in recs]})
+
+
 @app.route("/api/messages", methods=["GET", "POST"])
 def messages():
     with lock:
@@ -540,6 +555,40 @@ def llm():
             return err("unknown", 0)
 
 
+TTS_CACHE = ROOT / "data" / "tts_cache"
+TTS_SPEED = 1.08
+
+
+@app.post("/api/tts")
+def tts():
+    """ElevenLabs 음성 (mp3). 같은 문장은 data/tts_cache 에서 재사용해 돈을 다시 쓰지 않습니다."""
+    text = str(body().get("text") or "").strip()
+    if not text:
+        return jsonify({"error": "empty", "code": 400}), 400
+    key, voice = os.getenv("ELEVEN_KEY"), os.getenv("ELEVEN_VOICE")
+    f = TTS_CACHE / (hashlib.sha1(f"{voice}|{TTS_SPEED}|{text}".encode("utf-8")).hexdigest() + ".mp3")
+    if f.exists():
+        return Response(f.read_bytes(), mimetype="audio/mpeg")
+    if not key or not voice:
+        print("[tts] 실패: ELEVEN_KEY/ELEVEN_VOICE 없음")
+        return jsonify({"error": "no key", "code": 503}), 503
+    import requests
+    try:
+        r = requests.post(f"https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_64",
+                          headers={"xi-api-key": key, "Content-Type": "application/json"}, timeout=8,
+                          json={"text": text, "model_id": "eleven_flash_v2_5", "language_code": "ko",
+                                "voice_settings": {"stability": 0.45, "similarity_boost": 0.8, "style": 0.3, "speed": TTS_SPEED}})
+    except Exception as e:
+        print(f"[tts] 실패: {type(e).__name__}")
+        return jsonify({"error": "network", "code": 502}), 502
+    if r.status_code != 200 or not r.content:
+        print(f"[tts] 실패: HTTP {r.status_code} {r.text[:120]!r}")
+        return jsonify({"error": "tts", "code": r.status_code}), r.status_code if r.status_code >= 400 else 502
+    TTS_CACHE.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(r.content)
+    return Response(r.content, mimetype="audio/mpeg")
+
+
 @app.get("/api/credit")
 def credit():
     import requests
@@ -574,6 +623,7 @@ def demo():
 
 
 if __name__ == "__main__":
+    print("TTS:", "eleven" if os.getenv("ELEVEN_KEY") and os.getenv("ELEVEN_VOICE") else "브라우저")
     # debug 리로더가 프로세스를 두 번 띄우므로 실제 서버 프로세스에서만 한 번 출력
     if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
         line = f"LLM: 실제({os.getenv('APP_MODEL')})" if not is_mock() else "LLM: 가짜(MOCK)"

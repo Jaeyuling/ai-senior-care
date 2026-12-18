@@ -14,6 +14,11 @@ let lastEnd = 0;
 let recog = null;
 let cancelListen = null;
 let speakToken = 0;
+let elevenFails = 0;      // 세션 중 2번 실패하면 브라우저 음성만
+let curAudio = null;      // 재생 중인 오디오 (stopAll 이 즉시 멈춤)
+let curStop = null;
+const FETCH_MS = 2500;
+const elevenOn = () => elevenFails < 2;
 
 function pickVoice() {
   if (!("speechSynthesis" in window)) return;
@@ -94,6 +99,34 @@ function paginate(text) {
   return pages.length ? pages : [clean];
 }
 
+// ElevenLabs mp3 를 /api/tts 에서 받아 object URL 로. 2.5초 넘거나 실패하면 null
+async function fetchAudio(text) {
+  if (!elevenOn()) return null;
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), FETCH_MS);
+  try {
+    const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: forVoice(text) }), signal: ctl.signal });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return URL.createObjectURL(await r.blob());
+  } catch (e) {
+    elevenFails++;
+    console.warn("[tts] eleven 실패", elevenFails, e.name === "AbortError" ? "2.5초 초과" : e.message);
+    if (!elevenOn()) console.log("[tts] 엔진:", "browser");
+    return null;
+  } finally { clearTimeout(t); }
+}
+
+function playAudio(url, rate) {
+  return new Promise(resolve => {
+    const a = new Audio(url);
+    curAudio = a;
+    const finish = () => { if (curAudio === a) { curAudio = null; curStop = null; } URL.revokeObjectURL(url); resolve(); };
+    curStop = () => { try { a.pause(); } catch (e) {} finish(); };
+    a.onended = finish; a.onerror = finish;
+    a.play().catch(finish);
+  });
+}
+
 function speakOne(sentence, rate) {
   return new Promise(resolve => {
     if (!("speechSynthesis" in window)) {
@@ -116,7 +149,7 @@ function speakOne(sentence, rate) {
 export async function speak(text, opts = {}) {
   text = String(text ?? "").trim();
   if (!text) return;
-  const rate = opts.rate ?? 0.95;
+  const rate = opts.rate ?? 1.05;
   const prev = ttsDone;
   const myToken = speakToken;
   const run = (async () => {
@@ -129,10 +162,20 @@ export async function speak(text, opts = {}) {
     emit("speak:start", { text });
     const pages = paginate(text);          // 화면 크기는 speak 때마다 새로 계산
     console.log("[tts] 자막 장 수", pages.length);
-    for (const p of pages) {               // 장마다: 자막 띄우고 → 읽고 → 틈 없이 다음 장 (마지막 장은 그대로 남김)
+    console.log("[tts] 엔진:", elevenOn() ? "eleven" : "browser");
+    const pre = [];                        // 장마다 오디오를 미리 받아 둠 (현재 장 재생 중에 다음 장 요청)
+    const getPre = i => (i < pages.length ? (pre[i] ||= fetchAudio(pages[i])) : null);
+    getPre(0);
+    let browserOnly = false;
+    for (let i = 0; i < pages.length; i++) {   // 장마다: 자막 띄우고 → 읽고 → 틈 없이 다음 장 (마지막 장은 그대로 남김)
       if (myToken !== speakToken) break;
+      const p = pages[i];
       setSubtitle(p);
-      await speakOne(p, rate);
+      const url = browserOnly ? null : await getPre(i);
+      if (myToken !== speakToken) { if (url) URL.revokeObjectURL(url); break; }
+      getPre(i + 1);
+      if (url) await playAudio(url, rate);
+      else { browserOnly = true; await speakOne(p, rate); }   // 실패한 장부터 브라우저 음성
     }
     speaking = false;
     lastEnd = Date.now();
@@ -206,6 +249,7 @@ export async function listen(opts = {}) {
 export function stopAll() {
   speakToken++;
   try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
+  if (curStop) curStop();
   try { recog && recog.abort(); } catch (e) {}
   if (cancelListen) cancelListen(null);
   if (speaking) { speaking = false; lastEnd = Date.now(); }

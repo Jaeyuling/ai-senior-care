@@ -235,6 +235,9 @@ export function getState()                  // → "NIGHT" | "IDLE" | "WAKE" | "
 실패 `{ "error": "credit", "code": 402 }` — error: `"auth"(401) | "credit"(402) | "forbidden"(403) | "model"(404) | "rate"(429) | "overload"(529) | "timeout" | "unknown"`
 `.env` 의 `LLM_MOCK=1` 이면 OpenRouter 를 부르지 않고 가짜 답 (크레딧 0)
 
+### POST /api/tts
+`{ "text": "..." }` → `audio/mpeg` (ElevenLabs, data/tts_cache 재사용). 실패하면 `{ error, code }` + 같은 상태코드 → speech.js 가 브라우저 음성으로 대체.
+
 ### GET /api/credit
 `{ "remaining": 31.42, "limit": 35 }`
 
@@ -256,6 +259,9 @@ POST는 바꿀 키만 (예: `{ "away": true }`) → `{ "ok": true }`. 보호자 
 
 ### POST /api/record
 `{ "seniorId": "s1", "record": Record }` → `{ "ok": true, "level": 1 }`
+
+### GET /api/memory?seniorId=s1
+`{ "items": [ { "date": "20261218", "text": "리포트 h + s (60자 이내)" } ] }` 최근 리포트 최대 3개, 최신순. store.memory() → 실패하면 `[]`, flow 가 `ctx.memory`(문자열 배열)로 `ask("M")` 에 전달.
 
 ### GET /api/history?seniorId=s1&days=14
 `{ "records": [ Record, ... ] }` (오래된 것부터)

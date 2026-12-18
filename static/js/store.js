@@ -23,6 +23,7 @@ const sid = () => identity().seniorId, gid = () => identity().guardianId;
 
 // 어르신(거울) 쪽
 export async function getToday() { return j(`/api/today?seniorId=${sid()}`); }
+export async function memory() { const r = await j(`/api/memory?seniorId=${sid()}`); return Array.isArray(r.items) ? r.items : []; }
 export async function getSettings() { return settingsCache ||= await j(`/api/settings?seniorId=${sid()}`); }
 export async function saveSession(record) { return post("/api/record", { seniorId: sid(), record }); }
 export async function seen() { if (Date.now() - lastSeenSent < 60000) return { ok: true }; lastSeenSent = Date.now(); return post("/api/seen", { seniorId: sid(), ts: Date.now() }); }
